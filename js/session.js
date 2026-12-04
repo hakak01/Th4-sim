@@ -1,6 +1,7 @@
 // Case session: practice or test mode, saving progress so a case can be continued later,
 // the record of restarts and warnings, and the main menu on the page.
 import * as THREE from 'three';
+import { SYS } from './systems.js';
 
 const KEY = 'thaTrainer.case.v3'; // Part 2: 22 steps (older saved cases are not compatible)
 const $ = (id) => document.getElementById(id);
@@ -49,7 +50,7 @@ export class Session {
     const app = this.app, P = app.proc; if (!P || P.restoring || this.blockSave) return;
     const rig = app.rig;
     const data = {
-      v: 2, t: Date.now(), mode: this.mode, cur: P.cur, results: P.results, log: this.log_,
+      v: 2, t: Date.now(), sys: SYS().id, mode: this.mode, cur: P.cur, results: P.results, log: this.log_,
       S: pack(P.S), rig: pack({ pose: rig.pose, shift: rig.shift, headF: rig.headF, joint: rig.joint }),
       retract: { ...app.retract.serialize(), auto: app.retract.auto || {} },
       structs: app.structs.serialize(), inst: app.instruments.serialize(), view: app.ui.view,

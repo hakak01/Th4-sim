@@ -35,9 +35,8 @@ button:disabled{opacity:.45;cursor:default;}
 .topbar>*{pointer-events:auto;}
 .brand{font:700 18px/1 var(--f-display);letter-spacing:.04em;text-transform:uppercase;margin-right:auto;display:flex;gap:10px;align-items:baseline;}
 .brand small{font:500 12px/1 var(--f-mono);color:var(--muted);letter-spacing:0;text-transform:none;}
-.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;}
-.seg button{border:0;border-radius:0;background:var(--panel);}
-.seg button+button{border-left:1px solid var(--line);}
+.seg{display:flex;flex-wrap:wrap;gap:1px;min-width:0;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden;}
+.seg button{flex:1 1 auto;border:0;border-radius:0;background:var(--panel);}
 .seg button.on{background:var(--panel2);color:var(--accent);}
 #rail{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(64px + env(safe-area-inset-top,0px));width:230px;max-height:calc(100% - 90px);overflow:auto;
   background:rgba(17,27,31,.86);border:1px solid var(--line);border-radius:8px;padding:8px;z-index:4;}
@@ -116,6 +115,15 @@ input[type=range]{width:100%;accent-color:var(--accent);}
 #menu .box{width:min(520px,100%);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px;display:flex;flex-direction:column;gap:12px;}
 #menu h2{margin:0;font:700 24px/1.1 var(--f-display);text-transform:uppercase;letter-spacing:.04em;}
 #menu p{margin:0;color:var(--muted);font-size:14px;}
+#menu .box{max-height:calc(100vh - 32px);overflow:auto;}
+#menu .sys{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--panel2);}
+#menu .sys label{font:600 13px/1.2 var(--f-display);color:var(--muted);text-transform:uppercase;letter-spacing:.05em;}
+#menu .sys select{font:600 15px/1.2 var(--f-display);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px;}
+#menu .sys .info{font-size:13px;color:#c8d4d7;display:flex;flex-direction:column;gap:4px;}
+#menu .sys .info b{color:var(--fg);font-weight:600;}
+#menu .sys .info .note{color:var(--muted);font-size:12px;}
+#menu .sys .info a{color:var(--accent);}
+#menu .sys .info ul{margin:2px 0 0;padding-left:16px;font-size:12px;}
 #menu .row{display:flex;gap:10px;flex-wrap:wrap;} #menu .row.sound label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);} #menu .row button{flex:1 1 200px;padding:12px;}
 @media (max-width:820px){
   #structs{left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));width:auto;max-height:45%;}
@@ -133,7 +141,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
 <div id="stage"></div>
 
 <div class="topbar">
-  <div class="brand">Posterior THA Trainer <small>right hip · lateral decubitus</small></div>
+  <div class="brand">Posterior THA Trainer <small id="brandSys">right hip · lateral decubitus</small></div>
   <div class="seg" role="group" aria-label="View">
     <button id="vSkin" class="on">Patient</button>
     <button id="vDeep">See inside</button>
@@ -185,6 +193,7 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     <h2>Posterior THA Trainer</h2>
     <p>Practice mode shows hints, the reference line and feedback after each action. Test mode hides them until the end, then the report lists every error, warning and restart.</p>
     <button id="mContinue" class="primary">Continue saved case</button>
+    <div class="sys"><label for="mSys">Implant system for new cases</label><select id="mSys"></select><div class="info" id="mSysInfo"></div></div>
     <div class="row sound"><label>Sound <input id="mVol" type="range" min="0" max="1" step="0.05"></label><label><input id="mMute" type="checkbox"> Mute</label><label>Vibration <input id="mVib" type="range" min="0" max="1" step="0.25"></label></div>
     <div class="row"><button id="mPractice">New case: Practice</button><button id="mTest">New case: Test</button></div>
     <button id="mClose">Close</button>

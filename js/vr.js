@@ -124,7 +124,7 @@ export class VRControls {
       g.fillStyle = C.muted; g.fillText(c.label, 40, y + 46);
       const v = c.get(); const s = c.step || 1;
       M.btn(400, y, 90, 66, '−', () => { c.set(Math.max(c.min, +(c.get() - s).toFixed(4))); this.refresh(); });
-      g.fillStyle = C.fg; g.font = `600 30px ${F.mono}`; g.fillText(`${Math.round(v * 10) / 10}${c.unit ? (c.unit === '°' ? '°' : ' ' + c.unit) : ''}`, 510, y + 46);
+      g.fillStyle = C.fg; g.font = `600 30px ${F.mono}`; g.fillText(c.fmt ? c.fmt(v) : `${Math.round(v * 10) / 10}${c.unit ? (c.unit === '°' ? '°' : ' ' + c.unit) : ''}`, 510, y + 46);
       M.btn(700, y, 90, 66, '+', () => { c.set(Math.min(c.max, +(c.get() + s).toFixed(4))); this.refresh(); });
       M.btn(806, y, 80, 66, '−5', () => { c.set(Math.max(c.min, c.get() - 5 * s)); this.refresh(); }, { size: 24 });
       M.btn(896, y, 80, 66, '+5', () => { c.set(Math.min(c.max, c.get() + 5 * s)); this.refresh(); }, { size: 24 });

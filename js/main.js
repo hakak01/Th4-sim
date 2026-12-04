@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadAssets } from './assets.js';
 import { G, makeCut, makeNoiseTexture } from './mats.js';
 import { buildTheatre, buildTable, buildDrapes, buildScreen, buildPositioners, buildAnatomy, bodyToWorld, Picker } from './scene.js';
-import { Rig } from './rig.js';
+import { Rig, fitPatella } from './rig.js';
 import { Procedure } from './proc.js';
 import { UI } from './ui.js';
 import { VRControls } from './vr.js';
@@ -45,16 +45,23 @@ async function start() {
   const anat = buildAnatomy(assets, cuts);
   patient.add(anat.group);
   const femurGroup = new THREE.Group(); femurGroup.matrixAutoUpdate = false; patient.add(femurGroup);
+  const tibiaGroup = new THREE.Group(); tibiaGroup.matrixAutoUpdate = false; patient.add(tibiaGroup);
+  const patellaGroup = new THREE.Group(); patellaGroup.matrixAutoUpdate = false; patient.add(patellaGroup);
   const rig = new Rig(assets.L);
+  if (anat.items.patella) app.patFit = fitPatella(rig, assets.meshes.femur.geom, anat.items.patella.geometry);
   const picker = new Picker(anat.items, Object.keys(anat.items), femurGroup);
+  Object.assign(picker.groups, { tibia: tibiaGroup, patella: patellaGroup });
   picker.attach(patient);
 
-  Object.assign(app, { renderer, scene, camera, controls, assets, patient, b2w, anat, cuts, rig, picker, femurGroup, tableH });
+  Object.assign(app, { renderer, scene, camera, controls, assets, patient, b2w, anat, cuts, rig, picker, femurGroup, tibiaGroup, tableH });
   app.poseDirty = true;
   app.updatePose = () => {
     rig.update();
     G.uFem.value.copy(rig.Mfem); G.uTib.value.copy(rig.Mtib);
     femurGroup.matrix.copy(rig.Mfem); femurGroup.matrixWorldNeedsUpdate = true;
+    tibiaGroup.matrix.copy(rig.Mtib); tibiaGroup.matrixWorldNeedsUpdate = true;
+    patellaGroup.matrix.copy(rig.Mpat); patellaGroup.matrixWorldNeedsUpdate = true;
+    if (anat.items.patella) { anat.items.patella.matrix.copy(rig.Mpat); anat.items.patella.matrixWorldNeedsUpdate = true; }
     picker.markAll();
     app.poseDirty = false;
   };

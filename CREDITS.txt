@@ -1,6 +1,10 @@
 Posterior THA Trainer
 Anatomy meshes derived from Z-Anatomy (Gauthier Kervyn, CC BY-SA 4.0), which is based on
 BodyParts3D, (c) The Database Center for Life Science (DBCLS), CC BY-SA 2.1 Japan.
+Leg and foot bones (assets/legbones.txt: tibia, fibula, patella, talus to toes): BodyParts3D 3.0, (c) The Database
+Center for Life Science, CC BY-SA 2.1 Japan, as fitted to Z-Anatomy in the author's Frac-sim-vr project (CC BY-SA 4.0).
+Mitsuhashi N et al. BodyParts3D: 3D structure database for anatomical concepts. Nucleic Acids Res. 2009;37:D782-5.
+Built with tools/legbones.mjs.
 The derived anatomy files in /assets are shared under CC BY-SA 4.0.
 Hand and controller models: WebXR Input Profiles (W3C Immersive Web, MIT), loaded from jsDelivr.
 Teaching model only. Not a validated surgical simulator and not for clinical decisions.

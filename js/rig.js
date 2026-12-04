@@ -106,14 +106,19 @@ function solve3(A, b) {
 // the leg is from where the hands want it (m), which tells us when a joint limit is reached.
 export function solveGrabMulti(rig, grabs, limits, iters = 4) {
   const p = rig.pose;
-  // one hand on the foot or shin: the knee stays bent and lifting the foot rotates the hip (as when an assistant turns the leg);
-  // with a hand on the thigh or knee as well, the knee can bend too
+  // One hand on the foot or shin: the leg folds rather than straightens, as when you hold a heavy leg by the heel.
+  // Pull the foot back toward the buttock and the knee bends; push it up toward the head and the hip flexes
+  // (the knee stays bent); lift it toward the ceiling and the hip rotates internally. Straightening the knee or
+  // the hip is slower (stiffer), so it happens only when nothing else can follow the hand.
+  // With a hand on the thigh or knee as well, the knee follows both hands.
   const oneShin = grabs.length === 1 && grabs[0].onTibia;
-  const useKnee = grabs.some(g => g.onTibia) && !oneShin;
+  const useKnee = grabs.some(g => g.onTibia);
   const n = useKnee ? 4 : 3;
   let x = [p.flex, p.add, p.rot, p.knee];
   const x0 = x.slice();
-  const wReg = oneShin ? [0.0012, 0.003, 0.0001, 0.0003] : [0.0004, 0.0008, 0.00015, 0.0003];
+  // the ratios between the weights decide which joint moves; their size decides how closely the leg follows the hand
+  const wBase = oneShin ? [0.0001, 0.001, 0.00003, 0.000025] : [0.0004, 0.0008, 0.00015, 0.0003];
+  const wBack = oneShin ? [0.0005, 0.001, 0.00003, 0.00016] : wBase; // weight when moving toward extension (flex, knee)
   const lo = [limits.flex[0], limits.add[0], limits.rot[0], 0], hi = [limits.flex[1], limits.add[1], limits.rot[1], limits.knee ? limits.knee[1] : 120];
   const pos = (xx, g) => {
     const m = rig.femurMatrix({ flex: xx[0], add: xx[1], rot: xx[2], knee: xx[3] });
@@ -122,21 +127,29 @@ export function solveGrabMulti(rig, grabs, limits, iters = 4) {
   };
   let resid = 0;
   for (let it = 0; it < iters; it++) {
-    const A = [...Array(n)].map(() => new Array(n).fill(0)), b = new Array(n).fill(0);
+    const A0 = [...Array(n)].map(() => new Array(n).fill(0)), b0 = new Array(n).fill(0);
     resid = 0;
     for (const g of grabs) {
       const f0 = pos(x, g); const r = f0.clone().sub(g.target); resid = Math.max(resid, r.length());
       const J = [];
       for (let k = 0; k < n; k++) { const xx = x.slice(); xx[k] += 0.5; J.push(pos(xx, g).sub(f0).multiplyScalar(2)); }
-      for (let i = 0; i < n; i++) { for (let j = 0; j < n; j++) A[i][j] += J[i].dot(J[j]); b[i] -= J[i].dot(r); }
+      for (let i = 0; i < n; i++) { for (let j = 0; j < n; j++) A0[i][j] += J[i].dot(J[j]); b0[i] -= J[i].dot(r); }
     }
-    for (let i = 0; i < n; i++) { A[i][i] += wReg[i]; b[i] -= wReg[i] * (x[i] - x0[i]); }
-    const d = solveN(A, b); if (!d) break;
+    // solve with the base weights; where that straightens the hip or knee, solve again with the stiffer weights
+    const step = (w) => { const A = A0.map(r => r.slice()), b = b0.slice(); for (let i = 0; i < n; i++) { A[i][i] += w[i]; b[i] -= w[i] * (x[i] - x0[i]); } return solveN(A, b); };
+    let d = step(wBase); if (!d) break;
+    if (oneShin) {
+      const w = wBase.map((v, k) => ((k === 0 || k === 3) && x[k] + d[k] < x0[k] ? wBack[k] : v));
+      if (w.some((v, k) => v !== wBase[k])) d = step(w) || d;
+    }
     for (let k = 0; k < n; k++) x[k] = Math.max(lo[k], Math.min(hi[k], x[k] + Math.max(-8, Math.min(8, d[k]))));
   }
   p.flex = x[0]; p.add = x[1]; p.rot = x[2]; if (useKnee) p.knee = x[3];
-  let end = 0; for (const g of grabs) end = Math.max(end, pos(x, g).distanceTo(g.target));
-  return end;
+  // How far the leg is behind the hands. With two hands, the hands' shared movement counts in full: VR hands are not
+  // held together by a real leg, so a small mismatch between them is not force on the leg.
+  let end = 0; const c = new THREE.Vector3();
+  for (const g of grabs) { const e = g.target.clone().sub(pos(x, g)); c.addScaledVector(e, 1 / grabs.length); end = Math.max(end, e.length()); }
+  return grabs.length > 1 ? Math.max(c.length(), 0.5 * end) : end;
 }
 function solveN(A, b) {
   const n = b.length; const m = A.map((r, i) => [...r, b[i]]);

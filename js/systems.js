@@ -14,6 +14,7 @@ const D2R = Math.PI / 180;
 const lin = (a, b) => (k, n) => a + (b - a) * (k - 1) / Math.max(1, n - 1);
 const genericL = (k, n) => 110 + 5 * (1 + (k - 1) * 11 / Math.max(1, n - 1));
 const genericOff = (k, n) => 34 + 0.5 * (1 + (k - 1) * 11 / Math.max(1, n - 1));
+const byLabel = (o) => (k, n, s) => o[s]; // a published per-size table, keyed by the size label
 
 export const SYSTEMS = {
   corail: {
@@ -22,90 +23,115 @@ export const SYSTEMS = {
     stem: {
       name: 'CORAIL', desc: 'Cementless, titanium alloy, fully hydroxyapatite coated, quadrangular cross-section with horizontal and vertical grooves.',
       taper: '12/14', sizes: ['8', '9', '10', '11', '12', '13', '14', '15', '16', '18', '20'],
-      // published: 135° collarless standard offsets 38.8 mm (size 9) to 42.3 mm (size 14) and lengths 130–160 mm (sizes 9–14);
-      // other sizes extrapolated along the same line.
-      length: (k, n, s) => 130 + 6 * (Number(s) - 9),
-      offset: (k, n, s) => 38.8 + 0.7 * (Number(s) - 9),
+      // published (CORAIL size tables): length B, from the medial neck cut to the tip (the shoulder-to-tip length A is 22 mm more)
+      length: byLabel({ 8: 93, 9: 108, 10: 118, 11: 123, 12: 128, 13: 133, 14: 138, 15: 143, 16: 148, 18: 158, 20: 168 }),
+      // published: KS 135° offset C, measured with a 28 mm +5 head (heads.ref)
+      offset: byLabel({ 8: 38.3, 9: 38.8, 10: 39.5, 11: 40.3, 12: 41.0, 13: 41.7, 14: 42.3, 15: 43.0, 16: 43.8, 18: 44.8, 20: 45.8 }),
       coat: 1.0, grooves: true, look: 'ha',
+      // Each option moves the head centre by its published offset and neck-height change from KS (dOff, dH, mm).
       necks: [
-        { id: 'KS', name: 'KS 135° standard', short: 'KS 135°', nsa: 135 },
-        // published: KHO offsets 45.7–49.2 mm (sizes 9–14), i.e. +6.9 mm; neck height 35 vs 36 mm. Sizes 9–20.
-        { id: 'KHO', name: 'KHO 135° high offset', short: 'KHO 135°', nsa: 135, dOff: 6.9, dH: -1, minK: 2 },
-        // published: 125° coxa vara (KLA, collared). Offset from turning the neck about its base (approx.). Sizes 9–20.
-        { id: 'KLA', name: 'KLA 125° coxa vara', short: 'KLA 125°', nsa: 125, collar: true, minK: 2 },
+        { id: 'KS', name: 'KS 135° standard', short: 'KS 135°', nsa: 135 }, // sizes 8–20, neck height 36 mm
+        // KHO: sizes 9–20; offset 45.7–52.9 mm; neck height 35 mm (36 mm in sizes 18 and 20)
+        { id: 'KHO', name: 'KHO 135° high offset', short: 'KHO 135°', nsa: 135, minK: 2, dOff: byLabel({ 9: 6.9, 10: 6.9, 11: 6.9, 12: 6.9, 13: 6.8, 14: 6.9, 15: 6.9, 16: 6.9, 18: 7.0, 20: 7.1 }), dH: (k, n, s) => (Number(s) >= 18 ? 0 : -1) },
+        // KLA coxa vara high offset, collared: sizes 9–20; offset 45.6–52.8 mm; neck height 30 mm (31 mm in 18 and 20)
+        { id: 'KLA', name: 'KLA 125° coxa vara', short: 'KLA 125°', nsa: 125, collar: true, minK: 2, dOff: byLabel({ 9: 6.8, 10: 6.8, 11: 6.8, 12: 6.8, 13: 6.8, 14: 6.8, 15: 6.8, 16: 6.8, 18: 7.0, 20: 7.0 }), dH: (k, n, s) => (Number(s) >= 18 ? -5 : -6) },
+        // STD 125°: sizes 8–14; offset 38.4–42.4 mm (as KS); neck height 31 mm
+        { id: 'S125', name: 'STD 125° standard', short: 'STD 125°', nsa: 125, maxK: 7, dOff: 0.1, dH: -5 },
+        // SN short neck 135°: sizes 8–14; offset 33.0–34.2 mm (5.3 mm less than KS); neck height 31 mm
+        { id: 'SN', name: 'SN 135° short neck', short: 'SN 135°', nsa: 135, maxK: 7, dOff: -5.3, dH: -5 },
       ],
     },
-    cup: { name: 'PINNACLE', desc: 'Hemispherical titanium shell with POROCOAT porous coating; Sector shell with screw holes.', min: 38, max: 66, look: 'beads', liner: 'Marathon cross-linked polyethylene liner' },
+    // shells: published 38–66 mm (primary). Sector shell: three screw holes.
+    cup: { name: 'PINNACLE', desc: 'Hemispherical titanium shell with POROCOAT porous coating; Sector shell with screw holes.', min: 38, max: 66, look: 'beads', liner: 'Marathon cross-linked polyethylene liner', holes: () => 3 },
     heads: {
-      name: 'ARTICUL/EZE', taper: '12/14', diams: [28, 32, 36],
-      // published: 28 mm +1.5/+5/+8.5; 36 mm −2/+1.5/+5/+8.5. 32 mm +1/+5/+9 approx.
-      offsets: { 28: [1.5, 5, 8.5], 32: [1, 5, 9], 36: [-2, 1.5, 5, 8.5] },
-      minCup: { 32: 48, 36: 54 }, // approx. from the Marathon liner tables (36 mm +4 liners from 54 mm shells)
+      name: 'ARTICUL/EZE', taper: '12/14', diams: [28, 32, 36], ref: 5, // the stem tables are measured with a +5 head
+      // published (ARTICUL/EZE trial heads; 36 mm metal heads −2 to +12). +12 and +13 are skirted.
+      offsets: { 28: [1.5, 5, 8.5, 12], 32: [1, 5, 9, 13], 36: [-2, 1.5, 5, 8.5, 12] },
+      // published: BIOLOX delta ceramic heads are made in fewer lengths (no −2, no skirted 28/32 mm)
+      matOffsets: { delta: { 28: [1.5, 5, 8.5], 32: [1, 5, 9], 36: [1.5, 5, 8.5, 12] } },
+      // published (Marathon liner chart): 32 mm liners in 52–66 mm shells; 36 mm +4 liners from 54 mm (neutral from 56 mm)
+      minCup: { 32: 52, 36: 54 },
       mats: ['cocr', 'delta'],
     },
     inst: { broach: 'CORAIL broach on handle', stemfinal: 'CORAIL stem (final)', introducer: 'PINNACLE cup impactor', liner: 'PINNACLE Marathon liner', trialhead: 'ARTICUL/EZE trial head', headfinal: 'ARTICUL/EZE head (final)', planer: 'CORAIL calcar planer' },
-    notes: ['Published: sizes 8–20; KS 135°, KHO 135° high offset (+6.9 mm), KLA 125°; offsets and lengths for sizes 9–14; PINNACLE primary shells 38–66 mm; ARTICUL/EZE head lengths.', 'Approx.: offsets and lengths of sizes 8 and 15–20, 32 mm head lengths, the smallest shell for each head size.'],
+    notes: ['Published: sizes 8–20 with length and offset for every size; KS 135°, KHO 135° high offset, KLA 125° coxa vara, STD 125° and SN 135° short neck with their offsets and neck heights; table values are measured with a 28 mm +5 head; ARTICUL/EZE head lengths for metal and BIOLOX delta heads; PINNACLE primary shells 38–66 mm; Marathon liner sizes for 32 and 36 mm heads.', 'Approx.: stem width and thickness for each size (a shared canal-fit model); the Marathon liner chart is from an older PINNACLE edition. Shells under 48 mm take 22–28 mm liners, which the trainer does not offer.'],
     sources: [
-      ['CORAIL surgical technique (size tables)', 'https://www.kalteq.com/wp-content/uploads/2024/07/CORAIL-GENERAL.pdf'],
-      ['CORAIL product rationale and surgical technique', 'http://bengalorthosurgical.com/wp-content/uploads/2019/02/DSEMJRC061606652-CORAIL-Platform-Brochure.pdf'],
-      ['CORAIL Hip System design rationale (J&J MedTech)', 'https://www.jnjmedtech.com/system/files/pdf/143211-200611%20CORAIL%20Hip%20System%20Design%20Rationale%20%281%29.pdf'],
-      ['PINNACLE surgical technique', 'https://ortomedic.no/wp-content/uploads/Brosjyrer/Pinnacle-Surgical-Technique-brosjyre.pdf'],
-      ['PINNACLE design rationale (heads and liners)', 'https://www.nehasurgical.com/wp-content/uploads/2023/11/Depuy_Synthes.pdf'],
+      ['CORAIL product rationale and surgical technique (size tables, head list)', 'https://bengalorthosurgical.com/wp-content/uploads/2019/02/DSEMJRC061606652-CORAIL-Platform-Brochure.pdf'],
+      ['CORAIL surgical technique (size tables incl. STD 125° and SN)', 'https://www.kalteq.com/wp-content/uploads/2024/07/CORAIL-GENERAL.pdf'],
+      ['PINNACLE surgical technique (shell range)', 'https://ortomedic.no/wp-content/uploads/Brosjyrer/Pinnacle-Surgical-Technique-brosjyre.pdf'],
+      ['PINNACLE design rationale (Marathon liner chart, 36 mm head lengths)', 'https://www.nehasurgical.com/wp-content/uploads/2023/11/Depuy_Synthes.pdf'],
     ],
   },
   accolade: {
     id: 'accolade', maker: 'Stryker', label: 'Stryker · ACCOLADE II stem + TRIDENT II cup',
     blurb: 'Tapered-wedge stem; TRIDENT II launched in India in April 2026.',
     stem: {
-      name: 'ACCOLADE II', desc: 'Cementless tapered wedge, titanium alloy, PureFix HA coating proximally, V40 taper.',
+      name: 'ACCOLADE II', desc: 'Cementless tapered wedge, titanium alloy, PureFix HA over titanium plasma spray proximally, V40 taper.',
       taper: 'V40', sizes: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'],
-      length: genericL, offset: genericOff, coat: 0.45, grooves: false, look: 'ha',
+      // published: stem length C, shoulder to tip, 93–126 mm (+3 mm a size). Length below the neck cut taken as C − 20 mm (approx.).
+      length: (k, n, s) => 93 + 3 * Number(s) - 20,
+      // published: 132° offset D for each size (0 mm head)
+      offset: byLabel({ 0: 28, 1: 29, 2: 33, 3: 35, 4: 38, 5: 40, 6: 41, 7: 46, 8: 47, 9: 49, 10: 51, 11: 53 }),
+      coat: 0.45, grooves: false, look: 'ha',
       necks: [
-        { id: '132', name: '132° standard', short: '132°', nsa: 132 },
-        { id: '127', name: '127° high offset', short: '127° HO', nsa: 127 },
+        { id: '132', name: '132° standard offset', short: '132°', nsa: 132 },
+        // published: 127° offsets 32–58 mm, 3–6 mm more than 132° for the same size, same neck length. Height change approx.
+        { id: '127', name: '127° high offset', short: '127° HO', nsa: 127, dOff: byLabel({ 0: 4, 1: 5, 2: 4, 3: 3, 4: 4, 5: 4, 6: 4, 7: 4, 8: 4, 9: 4, 10: 6, 11: 5 }), dH: -2 },
       ],
     },
-    cup: { name: 'TRIDENT II Tritanium', desc: 'Additively manufactured Tritanium porous titanium shell; X3 cross-linked polyethylene insert.', min: 42, max: 66, look: 'porous', liner: 'X3 polyethylene insert' },
+    // published: shells 42–66 mm in 2 mm steps; hemispherical with holes: 3 holes (42–50 mm), 5 holes (52–66 mm)
+    cup: { name: 'TRIDENT II Tritanium', desc: 'Additively manufactured Tritanium porous titanium shell; X3 cross-linked polyethylene insert.', min: 42, max: 66, look: 'porous', liner: 'X3 polyethylene insert', holes: (od) => (od <= 50 ? 3 : 5) },
     heads: {
-      name: 'V40 LFIT', taper: 'V40', diams: [28, 32, 36],
-      // published: 36 mm −5/0/+5/+10. 28 mm −3/0/+4/+8 and 32 mm −4/0/+4/+8 approx.
-      offsets: { 28: [-3, 0, 4, 8], 32: [-4, 0, 4, 8], 36: [-5, 0, 5, 10] },
-      minCup: { 36: 50 }, mats: ['cocr', 'delta'],
+      name: 'V40', taper: 'V40', diams: [28, 32, 36],
+      // published: LFIT CoCr V40 heads (also the trial set)
+      offsets: { 28: [-4, 0, 4, 6, 8, 12], 32: [-4, 0, 4, 8, 12], 36: [-5, 0, 5, 10] },
+      // published: BIOLOX delta V40 heads come in other lengths, so Stryker asks you to choose the head material before the trial
+      matOffsets: { delta: { 28: [-4, -2.7, 0, 4], 32: [-4, 0, 4], 36: [-5, -2.5, 0, 2.5, 5, 7.5] } },
+      // published (X3 insert chart): 32 mm inserts from a 44 mm shell, 36 mm from 48 mm (0° only below 52 mm)
+      minCup: { 32: 44, 36: 48 }, mats: ['cocr', 'delta'],
     },
     inst: { broach: 'ACCOLADE II broach on handle', stemfinal: 'ACCOLADE II stem (final)', introducer: 'TRIDENT II shell impactor', liner: 'X3 insert', trialhead: 'V40 trial head', headfinal: 'V40 head (final)' },
-    notes: ['Published: sizes 0–11; 132° standard and 127° high offset necks; V40 taper; 36 mm V40 heads −5/0/+5/+10; Tritanium shell with X3 insert.', 'Approx.: stem lengths and offsets, the offset gain of the 127° neck, 28 and 32 mm head lengths, shell size range.'],
+    notes: ['Published: sizes 0–11 with offset, neck length and shoulder-to-tip length for every size; 132° and 127° necks; V40 head lengths for LFIT CoCr and BIOLOX delta heads; TRIDENT II Tritanium shells 42–66 mm with the X3 insert chart and hole counts.', 'Approx.: stem length below the neck cut (shoulder length − 20 mm), the height change of the 127° neck, stem width and thickness for each size (a shared canal-fit model).'],
     sources: [
-      ['ACCOLADE II surgical protocol (Stryker)', 'https://az621074-1-cugdarb7eqgsg5g5.a01.azurefd.net/syk-mobile-content-cdn/global-content-system/SYKGCSDOC-2-45343/OrTQyxQIqD2-WhrxKy8f3JDuPuEV4Q/ACCII_SP_1.pdf'],
-      ['OrthOracle: ACCOLADE II sizes and neck angles', 'https://www.orthoracle.com/library/stryker-mako-express-workflow-total-hip-replacement-using-accolade-ii-and-tritanium-implants/'],
-      ['LFIT V40 head recall list (head lengths by diameter)', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC5572503/'],
+      ['ACCOLADE II surgical protocol (implant table, V40 heads)', 'https://az621074-1-cugdarb7eqgsg5g5.a01.azurefd.net/syk-mobile-content-cdn/global-content-system/SYKGCSDOC-2-45343/OrTQyxQIqD2-WhrxKy8f3JDuPuEV4Q/ACCII_SP_1.pdf'],
+      ['TRIDENT II Tritanium surgical protocol (shell sizes, X3 insert chart; Italian)', 'https://www.stryker.com/content/dam/stryker/joint-replacement/products/trident-ii/resources/Trident%20II%20Tritanium%20Surgical%20Protocol%20-%20IT.pdf'],
       ['TRIDENT II (Stryker India)', 'https://www.stryker.com/in/en/joint-replacement/products/trident-ii.html'],
       ['TRIDENT II launch in India, April 2026', 'https://www.biospectrumindia.com/news/91/27732/stryker-announces-launch-of-trident-ii-acetabular-system-in-india-for-hip-replacement-.html'],
     ],
   },
   polar: {
     id: 'polar', maker: 'Smith+Nephew', label: 'Smith+Nephew · POLARSTEM + R3 cup',
-    blurb: 'Cementless stem with a lateral 126° option; OXINIUM heads.',
+    blurb: 'Fully HA-coated stem with three offset versions; OXINIUM heads.',
     stem: {
-      name: 'POLARSTEM', desc: 'Cementless, titanium alloy with titanium plasma spray and HA, double-tapered.',
+      name: 'POLARSTEM', desc: 'Cementless titanium alloy stem, fully coated with porous titanium plasma spray and HA, double-tapered, proximal and distal grooves.',
       taper: '12/14', sizes: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'],
-      length: lin(126, 172), offset: genericOff, coat: 0.6, grooves: false, look: 'ha', // published: standard stems 126–172 mm
+      // published: stem length II, from the neck-cut point to the tip (length I, from the shoulder, is about 18 mm more)
+      length: byLabel({ 0: 107, 1: 114, 2: 118, 3: 122, 4: 125, 5: 129, 6: 133, 7: 137, 8: 141, 9: 145, 10: 149, 11: 154 }),
+      // published: standard 135° offset with an S/+0 head
+      offset: byLabel({ 0: 37, 1: 39, 2: 40, 3: 41, 4: 42, 5: 42, 6: 43, 7: 43, 8: 44, 9: 45, 10: 45, 11: 46 }),
+      coat: 1.0, grooves: true, look: 'ha',
       necks: [
-        { id: 'STD', name: '135° standard', short: 'Std 135°', nsa: 135 },
-        { id: 'LAT', name: '126° lateral', short: 'Lat 126°', nsa: 126, dOff: 3.5, minK: 2 }, // published: +3.5 mm offset; 11 sizes
+        { id: 'STD', name: '135° standard', short: 'Std 135°', nsa: 135 }, // sizes 0–11, neck height 28 mm
+        // published: lateral (high offset) 126°, sizes 1–11, offset 43–49 mm, neck height 26 mm
+        { id: 'LAT', name: '126° lateral', short: 'Lat 126°', nsa: 126, minK: 2, dOff: byLabel({ 1: 4, 2: 3, 3: 3, 4: 3, 5: 3, 6: 3, 7: 3, 8: 3, 9: 3, 10: 3, 11: 3 }), dH: -2 },
+        // published: valgus (reduced offset) 145°, sizes 0–7, offset 36–40 mm, neck height 30 mm
+        { id: 'VAL', name: '145° valgus', short: 'Valgus 145°', nsa: 145, maxK: 8, dOff: byLabel({ 0: -1, 1: -3, 2: -3, 3: -3, 4: -4, 5: -3, 6: -3, 7: -3 }), dH: 2 },
       ],
     },
-    cup: { name: 'R3', desc: 'Hemispherical titanium shell, porous coated; 3-hole version.', min: 46, max: 68, look: 'porous', liner: 'R3 XLPE liner' },
+    cup: { name: 'R3', desc: 'Hemispherical titanium shell, porous coated; 3-hole version.', min: 46, max: 70, look: 'porous', liner: 'R3 XLPE liner', holes: () => 3 },
     heads: {
       name: '12/14', taper: '12/14', diams: [28, 32, 36],
-      offsets: { 28: [0, 4, 8], 32: [-4, 0, 4, 8], 36: [-4, 0, 4, 8] }, // approx.
-      minCup: { 36: 50 }, mats: ['oxinium', 'cocr', 'delta'],
+      // published (POLARSTEM tables): head lengths XS −3, S 0, M +4, L +8, XL +12. Which lengths each diameter and material is made in: approx.
+      offsets: { 28: [-3, 0, 4, 8, 12], 32: [-3, 0, 4, 8, 12], 36: [-3, 0, 4, 8, 12] },
+      minCup: { 32: 48, 36: 52 }, // approx. (secondary copy of the R3 liner chart)
+      mats: ['oxinium', 'cocr', 'delta'],
     },
     inst: { broach: 'POLARSTEM broach on handle', stemfinal: 'POLARSTEM stem (final)', introducer: 'R3 cup impactor', liner: 'R3 XLPE liner', trialhead: 'Trial head (12/14)', headfinal: 'OXINIUM / CoCr head (final)' },
-    notes: ['Published: 135° standard and 126° lateral necks (+3.5 mm offset), standard stems 126–172 mm, R3 shells 46–70 mm in 2 mm steps.', 'Approx.: size labels 0–11, offsets, head lengths.'],
+    notes: ['Published: sizes 0–11 with stem length and offset for every size; standard 135°, lateral 126° (sizes 1–11) and valgus 145° (sizes 0–7) with their offsets and neck heights; head lengths XS −3 to XL +12; full Ti/HA coating; R3 shells 46–70 mm.', 'Approx.: which head lengths each diameter and material comes in, the smallest R3 shell for 32 and 36 mm heads, stem width and thickness for each size (a shared canal-fit model).'],
     sources: [
+      ['POLARSTEM design rationale (dimension tables)', 'https://ortovit.eu/wp-content/uploads/2021/09/polarstem_design_rationale_cementless_03858_v2_us.pdf'],
+      ['POLARSTEM instructions for use (neck versions, coating)', 'https://smith-nephew.stylelabs.cloud/api/public/content/dda3044cb508477195f9fb946f902eef?v=277c7283&download=true'],
       ['POLARSTEM (Smith+Nephew)', 'https://www.smith-nephew.com/uk/products/orthopaedic-reconstruction/polarstem/'],
-      ['POLARSTEM surgical technique', 'http://www.rpa.spot.pt/getdoc/34a1f2dd-e093-4f02-a77c-6634f0f8b6b5/POLAR-STEM---Tecnica-Cirurgica.aspx'],
-      ['Stem comparison (POLARSTEM lateral offset)', 'https://content.exac.com/wp-content/uploads/sites/3/2018/09/711-77-90_Alteon_HA_Stem_Competitive_Comparison_Web.pdf'],
       ['R3 shells: sizes 46–70 mm (study protocol)', 'https://cdn.clinicaltrials.gov/large-docs/34/NCT03056534/Prot_000.pdf'],
     ],
   },
@@ -124,14 +150,14 @@ export const SYSTEMS = {
       // Manufacturer test data: the 125° size 1 stem should not be used with heads above 32 mm with a +7 mm neck.
       rule: (sz, neck, headD, hl) => sz.label === '1' && neck.id === 'CV' && headD > 32 && hl >= 0.0069 ? 'Meril: the 125° size 1 LATITUD stem is not recommended with a head above 32 mm and a +7 mm neck length. Choose a shorter head or a 32 mm head.' : null,
     },
-    cup: { name: 'LATITUD', desc: 'Modular titanium alloy (Ti6Al4V ELI) shell for cementless fixation.', min: 40, max: 68, look: 'plasma', liner: 'LATITUD polyethylene liner' },
-    heads: { name: 'LATITUD', taper: '12/14', diams: [28, 32, 36], offsets: { 28: [-3.5, 0, 3.5, 7], 32: [-3.5, 0, 3.5, 7], 36: [-3.5, 0, 3.5, 7] }, minCup: { 36: 50 }, mats: ['cocr'] },
+    cup: { name: 'LATITUD', desc: 'Modular titanium alloy (Ti6Al4V ELI) shell, commercially pure titanium coated, two or three screw holes.', min: 40, max: 70, look: 'plasma', liner: 'LATITUD HXLPE liner', holes: () => 3 },
+    heads: { name: 'LATITUD', taper: '12/14', diams: [28, 32, 36], offsets: { 28: [-3.5, 0, 3.5, 7], 32: [-3.5, 0, 3.5, 7], 36: [-3.5, 0, 3.5, 7] }, minCup: { 36: 50 }, mats: ['cocr', 'delta'] },
     inst: { broach: 'LATITUD broach on handle', stemfinal: 'LATITUD uncemented stem (final)', introducer: 'LATITUD cup impactor', liner: 'LATITUD liner', trialhead: 'LATITUD trial head', headfinal: 'LATITUD head (final)' },
-    notes: ['Published: uncemented stem sizes 0–10 with 135° standard, 135° lateralised and 125° necks; shells 40–70 mm; heads 22–40 mm; a +7 mm head option; US FDA 510(k) K172857.', 'Approx.: stem lengths and offsets, the lateralised offset gain, the head lengths other than +7.'],
+    notes: ['Published: uncemented HA-coated stem with 135° standard, 135° lateralised and 125° necks; titanium-coated shells 40–70 mm with an HXLPE liner; CoCr and BIOLOX delta heads (US FDA 510(k) K172857); a +7 mm head option.', 'Approx.: stem sizes (0–10; one Meril page lists 00–10), stem lengths and offsets, the lateralised offset gain, the head lengths other than +7, stem width and thickness. The Meril website did not answer when these were checked.'],
     sources: [
       ['Meril: LATITUD hip replacement system', 'https://www.merillife.com/our-products/orthopedics/latitud-hip-replacement-system'],
       ['LATITUD in hip fracture: shell and head ranges (Cureus 2025, PMC)', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12166103/'],
-      ['US FDA 510(k) K172857', 'https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfPMN/pmn.cfm?ID=K172857'],
+      ['US FDA 510(k) K172857 summary (components and materials)', 'https://www.accessdata.fda.gov/cdrh_docs/pdf17/K172857.pdf'],
     ],
   },
   generic: {
@@ -181,15 +207,26 @@ export const necks = () => active.stem.necks;
 export const neckIdx = (v) => typeof v === 'number' ? Math.max(0, Math.min(active.stem.necks.length - 1, v | 0)) : (v ? 1 : 0);
 export const neckOf = (v) => active.stem.necks[neckIdx(v)];
 export const neckName = (v) => neckOf(v).name;
-export const neckOk = (v, k) => !(neckOf(v).minK && k < neckOf(v).minK);
+export const neckOk = (v, k) => { const o = neckOf(v); return !((o.minK && k < o.minK) || (o.maxK && k > o.maxK)); };
+// a neck option's published change from the standard neck for one stem size (a number, or a per-size table)
+export const neckDelta = (v, sz) => typeof v === 'function' ? (v(sz.k, stemSizes(), sz.label) || 0) : (v || 0);
 export const sizeLabel = (k) => active.stem.sizes[Math.max(0, Math.min(active.stem.sizes.length - 1, (k | 0) - 1))];
 export const stemSizes = () => active.stem.sizes.length;
 export const stemLabel = (k) => `${active.stem.name} size ${sizeLabel(k)}`;
 export const headDiams = () => active.heads.diams;
-export const headOffsets = (d) => (active.heads.offsets[d] || active.heads.offsets[36] || [0]).map(v => v / 1000);
+// Head lengths. Some systems make their ceramic heads in fewer or other lengths (matOffsets): the list follows the
+// head material chosen for the case (setHeadMat), as the trial heads should.
+let curMat = 0;
+export const setHeadMat = (i) => { curMat = i | 0; };
+export const headOffsets = (d, m = curMat) => {
+  const H = active.heads, id = H.mats[Math.max(0, Math.min(H.mats.length - 1, m | 0))], mo = H.matOffsets && H.matOffsets[id];
+  return ((mo && mo[d]) || H.offsets[d] || H.offsets[36] || [0]).map(v => v / 1000);
+};
 export const nearestIdx = (arr, v) => { let b = 0; for (let i = 1; i < arr.length; i++) if (Math.abs(arr[i] - v) < Math.abs(arr[b] - v)) b = i; return b; };
-export const snapHead = (d, hl) => { const o = headOffsets(d); return o[nearestIdx(o, hl)]; };
-export const defaultHeadLen = (d) => snapHead(d, 0);
+export const snapHead = (d, hl, m) => { const o = headOffsets(d, m); return o[nearestIdx(o, hl)]; };
+export const defaultHeadLen = (d, m) => snapHead(d, 0, m);
+export const headRef = () => (active.heads.ref || 0) / 1000; // the head length the stem offset tables are measured with
+export const cupHoles = (od) => (active.cup.holes ? active.cup.holes(od) : 3);
 export const headLabel = (hl) => { const v = Math.round(hl * 10000) / 10; return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v); };
 export const minCupFor = (d) => { const m = active.heads.minCup || {}; let r = 0; for (const [k, v] of Object.entries(m)) if (d >= Number(k)) r = Math.max(r, v); return r; };
 export const headMats = () => active.heads.mats.map(id => ({ id, ...HEAD_MATS[id] }));

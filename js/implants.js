@@ -1,7 +1,7 @@
 // Implants (branded systems from systems.js, or the generic set), instruments and the femoral canal fit model.
 import * as THREE from 'three';
 import { sampleVol } from './assets.js';
-import { SYS, neckOf, headMat } from './systems.js';
+import { SYS, neckOf, headMat, neckDelta, headRef, cupHoles } from './systems.js';
 
 const D2R = Math.PI / 180;
 export const NECK_ANGLE = 132; // generic stem neck-shaft angle (deg); branded systems set their own
@@ -28,17 +28,19 @@ export function stemUniforms(sz, chimney = 0.03) {
   return { A: new THREE.Vector4(sz.L, sz.w0, sz.w1, sz.F), B: new THREE.Vector4(sz.t0, sz.t1, chimney, sz.wl0) };
 }
 // stem-frame neck base, direction and head centre for a neck option (index, or true/false for high/standard)
-// and a head neck length. The standard neck sets the reference; another option either moves the head centre by
-// its published offset change (dOff, dH, mm) or turns the neck about its base to the option's angle.
+// and a head neck length. The standard neck sets the reference: its offset table gives the head centre for the
+// system's reference head (headRef, e.g. CORAIL tables use a +5 head). Another option either moves that centre by its
+// published offset and neck-height change (dOff, dH, mm) or turns the neck about its base to the option's angle.
 export function headCentreStem(sz, neck, headLen) {
-  const std = SYS().stem.necks[0], opt = neckOf(neck);
+  const std = SYS().stem.necks[0], opt = neckOf(neck), ref = headRef();
   const ba0 = (180 - std.nsa) * D2R, ba = (180 - opt.nsa) * D2R;
   const dir0 = new THREE.Vector3(Math.sin(ba0), Math.cos(ba0), 0), dir = new THREE.Vector3(Math.sin(ba), Math.cos(ba), 0);
   const base0 = new THREE.Vector3(sz.w0 * 0.2, 0.020, 0); // neck rises from the proximal block, 20 mm above the medial shoulder
-  const len0 = (sz.off - base0.x) / Math.sin(ba0);
-  let c0;
-  if (opt.dOff != null || opt.dH != null) c0 = base0.clone().addScaledVector(dir0, len0).add(new THREE.Vector3((opt.dOff || 0) / 1000, (opt.dH || 0) / 1000, 0));
-  else c0 = base0.clone().addScaledVector(dir, len0);
+  const lenRef = (sz.off - base0.x) / Math.sin(ba0);
+  let cRef;
+  if (opt.dOff != null || opt.dH != null) cRef = base0.clone().addScaledVector(dir0, lenRef).add(new THREE.Vector3(neckDelta(opt.dOff, sz) / 1000, neckDelta(opt.dH, sz) / 1000, 0));
+  else cRef = base0.clone().addScaledVector(dir, lenRef);
+  const c0 = cRef.addScaledVector(dir, -ref); // head centre with a 0 mm head
   const l0 = (c0.y - base0.y) / dir.y; // the neck rises from the top of the proximal body, as on the standard stem
   const base = c0.clone().addScaledVector(dir, -l0);
   return { base, dir, centre: c0.clone().addScaledVector(dir, headLen), len: l0 + headLen, opt };
@@ -219,9 +221,10 @@ export function cupMesh(od, headD, opts = {}) {
     const rim = new THREE.Mesh(new THREE.RingGeometry(Ri, R, 48), new THREE.MeshStandardMaterial({ color: look === 'plain' ? 0xb8b2a2 : 0xc9ccce, metalness: 0.8, roughness: look === 'plain' ? 0.5 : 0.25, side: THREE.DoubleSide }));
     rim.rotation.x = -Math.PI / 2; g.add(rim);
   }
-  if (look !== 'plain' && !opts.trial && R > 0.01) { // screw holes: three in the dome and the apical hole
+  if (look !== 'plain' && !opts.trial && R > 0.01) { // screw holes in the dome (per system) and the apical hole
     const hm = new THREE.MeshBasicMaterial({ color: 0x1b1d1f, side: THREE.DoubleSide });
-    const holes = [[0, 0, 0.0028], [0.5, 0.0, 0.0034], [0.5, 2.1, 0.0034], [0.5, 4.2, 0.0034]]; // [polar angle, azimuth, radius]
+    const nh = cupHoles(od), holes = [[0, 0, 0.0028]]; // [polar angle, azimuth, radius]: the apical hole, then the screw holes
+    for (let i = 0; i < nh; i++) holes.push([nh > 3 && i % 2 ? 0.8 : 0.5, i * 2 * Math.PI / nh, 0.0034]);
     for (const [th, ph, r] of holes) {
       const n = new THREE.Vector3(Math.sin(th) * Math.cos(ph), -Math.cos(th), Math.sin(th) * Math.sin(ph));
       for (const [rad, k] of [[R + 0.0002, 1], [Ri - 0.0002, -1]]) {

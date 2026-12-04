@@ -35,9 +35,8 @@ button:disabled{opacity:.45;cursor:default;}
 .topbar>*{pointer-events:auto;}
 .brand{font:700 18px/1 var(--f-display);letter-spacing:.04em;text-transform:uppercase;margin-right:auto;display:flex;gap:10px;align-items:baseline;}
 .brand small{font:500 12px/1 var(--f-mono);color:var(--muted);letter-spacing:0;text-transform:none;}
-.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;}
-.seg button{border:0;border-radius:0;background:var(--panel);}
-.seg button+button{border-left:1px solid var(--line);}
+.seg{display:flex;flex-wrap:wrap;gap:1px;min-width:0;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden;}
+.seg button{flex:1 1 auto;border:0;border-radius:0;background:var(--panel);}
 .seg button.on{background:var(--panel2);color:var(--accent);}
 #rail{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(64px + env(safe-area-inset-top,0px));width:230px;max-height:calc(100% - 90px);overflow:auto;
   background:rgba(17,27,31,.86);border:1px solid var(--line);border-radius:8px;padding:8px;z-index:4;}

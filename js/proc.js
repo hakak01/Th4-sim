@@ -8,7 +8,7 @@ import { openGLSL, ZONE_FN } from './deform.js';
 import { sampleVol, volTexture } from './assets.js';
 import { stemSize, stemUniforms, headCentreStem, stemFrame, seatBroach, stemContact, stemMesh, cupMesh, reamerMesh, sawMesh, charnleyMesh, cortexT, NECK_ANGLE } from './implants.js';
 import { NAMES } from './scene.js';
-import { SYS, stemSizes, stemLabel, sizeLabel, necks, neckOf, neckOk, neckName, headDiams, headOffsets, defaultHeadLen, snapHead, headLabel, minCupFor, cupRange, implantRecord } from './systems.js';
+import { SYS, stemSizes, stemLabel, sizeLabel, necks, neckOf, neckOk, neckName, headDiams, headOffsets, defaultHeadLen, snapHead, setHeadMat, headLabel, minCupFor, cupRange, implantRecord } from './systems.js';
 import { LAYER, FLAP } from './deform.js';
 
 const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -36,7 +36,7 @@ export class Procedure {
     this.fitCanalAxis();
     this.computePlan();
     this.S.targets.neckLevel = this.plan.cutLevel;
-    this.S.trial.headD = this.plan.headD; this.S.trial.headLen = defaultHeadLen(this.plan.headD); this.S.cup.size = Math.max(cupRange()[0], Math.min(cupRange()[1], this.S.cup.size));
+    setHeadMat(0); this.S.trial.headD = this.plan.headD; this.S.trial.headLen = defaultHeadLen(this.plan.headD); this.S.cup.size = Math.max(cupRange()[0], Math.min(cupRange()[1], this.S.cup.size));
     this.buildProps();
     this.steps = STEPS(this);
     this.cur = 0; this.anims = new Set();
@@ -83,7 +83,7 @@ export class Procedure {
     if (!best) { const k = Math.ceil(nSz / 2); best = { k, fit: this.fitBroach(stemSize(k), 12, 0, 0), shoulderAboveLT: 0.012 }; }
     // neck option and head length to restore leg length and offset
     let opt = null;
-    for (let high = 0; high < necks().length; high++) for (const hl of headOffsets(plan.headD)) {
+    for (let high = 0; high < necks().length; high++) for (const hl of headOffsets(plan.headD, 0)) { // planned with the first head material
       if (!neckOk(high, best.k)) continue;
       const r = this.reconstruction(best.fit.M, stemSize(best.k), high, hl, cupC);
       const cost = Math.abs(r.lld) + 0.6 * Math.abs(r.offset);
@@ -1150,7 +1150,7 @@ Object.assign(Procedure.prototype, {
       const fresh = this.freshState();
       for (const [k, v] of Object.entries(S)) this.S[k] = (v && typeof v === 'object' && !Array.isArray(v) && !v.isVector3 && fresh[k] && typeof fresh[k] === 'object' && !Array.isArray(fresh[k])) ? { ...fresh[k], ...v } : v;
       S = this.S;
-      if (!headDiams().includes(S.trial.headD)) S.trial.headD = this.plan.headD; S.trial.headLen = snapHead(S.trial.headD, S.trial.headLen); S.trial.high = neckOf(S.trial.high) === necks()[0] ? 0 : necks().indexOf(neckOf(S.trial.high));
+      if (!headDiams().includes(S.trial.headD)) S.trial.headD = this.plan.headD; setHeadMat(S.trial.headMat | 0); S.trial.headLen = snapHead(S.trial.headD, S.trial.headLen); S.trial.high = neckOf(S.trial.high) === necks()[0] ? 0 : necks().indexOf(neckOf(S.trial.high));
       if (S.marks && (S.marks.gt || S.marks.shaft)) this.drawMarks();
       if (S.incision) { this.applySkinCut(); this.buildFatFloor(S.incision); }
       if (S.fat) this.applyFatCut();

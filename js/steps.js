@@ -6,7 +6,7 @@ import { setCutPath, G } from './mats.js';
 import { LAYER } from './deform.js';
 import { FEM_SHIFT, ACET_SHIFT } from './proc.js';
 import { NAMES } from './scene.js';
-import { SYS, branded, stemSizes, sizeLabel, stemLabel, necks, neckIdx, neckOk, neckName, headDiams, headOffsets, nearestIdx, snapHead, headLabel, headMats, cupRange, instName, sawName, minCupFor } from './systems.js';
+import { SYS, branded, stemSizes, sizeLabel, stemLabel, necks, neckIdx, neckOk, neckName, headDiams, headOffsets, nearestIdx, snapHead, headLabel, headMats, setHeadMat, cupRange, instName, sawName, minCupFor } from './systems.js';
 
 const mm = (m) => (m * 1000).toFixed(0);
 const R2D = 180 / Math.PI;
@@ -486,13 +486,18 @@ export function STEPS(P) {
     text: 'Put a trial head on the broach trunnion and reduce: traction, lift the head over the posterior rim, then bring the leg out of internal rotation. Check leg length and offset, then test stability: posteriorly at 90° flexion with adduction and internal rotation, anteriorly in extension with external rotation, the shuck test (pull along the femur) and leg length against the other side. Look for impingement before dislocation. If it will not reduce, "How to fix" gives the reason with numbers and "Fix it here" takes you to the step to correct.',
     instruments: [branded() ? `${SYS().heads.name} trial heads and trial necks` : 'Trial heads', 'Broach as trial stem'],
     hand: 'Let go of the trial head on the trunnion. Choose neck offset and head length on the panel. Reduce by hand: grab the knee and foot, pull along the leg (traction), then bring it down out of internal rotation into extension – the head drops in with a clunk. Then move the leg yourself to test stability, or use the test buttons.',
-    how: 'Choose neck offset and head length, put the trial head on, reduce, then run the tests.',
+    how: 'Choose the neck, the head material (some ceramic heads come in other lengths) and the head length, put the trial head on, reduce, then run the tests.',
     errors: [['Leg too long', 'Choose a shorter head or cut the neck lower; lengthening over 10 mm stretches the sciatic nerve.'], ['Posterior instability', 'Check cup and stem anteversion, offset, and remove posterior osteophytes; consider a larger head.'], ['Impingement before dislocation', 'Remove the bone or osteophyte that impinges, or correct component position.']],
     controls: () => [
       { type: 'choice', id: 'off', label: 'Neck', options: necks().map(n => n.short || n.name), get: () => neckIdx(S.trial.high), set: (i) => { if (!neckOk(i, S.broach.size)) { app.ui.toast(`${necks()[i].name} is not made in ${stemLabel(S.broach.size)}.`); return; } S.trial.high = i; P.reduceTrial(false); } },
+      // the final head material is chosen before the trial: some ceramic heads come in other lengths (the trial list follows it)
+      ...(headMats().length > 1 ? [{ type: 'choice', id: 'hm', label: 'Head material', options: headMats().map(m => m.short || m.name), get: () => S.trial.headMat | 0, set: (i) => {
+        S.trial.headMat = i; setHeadMat(i); const was = S.trial.headLen; S.trial.headLen = snapHead(S.trial.headD, was);
+        if (Math.abs(S.trial.headLen - was) > 1e-5) app.ui.toast(`${headMats()[i].name} ${S.trial.headD} mm heads are not made in ${headLabel(was)}: using ${headLabel(S.trial.headLen)}.`);
+        app.instruments.rebuild('headfinal'); if (S.fin.head) P.showFinalStem(); P.reduceTrial(false);
+      } }] : []),
       { type: 'choice', id: 'hl', label: 'Head length', options: headOffsets(S.trial.headD).map(headLabel), get: () => nearestIdx(headOffsets(S.trial.headD), S.trial.headLen), set: (i) => { S.trial.headLen = headOffsets(S.trial.headD)[i]; P.reduceTrial(false); } },
       { type: 'choice', id: 'hd', label: 'Head diameter', options: headDiams().map(String), get: () => headDiams().indexOf(S.trial.headD), set: (i) => { const d = headDiams()[i]; if (S.cup.size < minCupFor(d)) { app.ui.toast(`A ${d} mm head needs a ${SYS().cup.name} shell of ${minCupFor(d)} mm or more.`); return; } S.trial.headD = d; S.trial.headLen = snapHead(d, S.trial.headLen); app.instruments.rebuild('trialhead'); app.instruments.rebuild('headfinal'); P.reduceTrial(false); } },
-      ...(headMats().length > 1 ? [{ type: 'choice', id: 'hm', label: 'Final head', options: headMats().map(m => m.short || m.name), get: () => S.trial.headMat | 0, set: (i) => { S.trial.headMat = i; app.instruments.rebuild('headfinal'); if (S.fin.head) P.showFinalStem(); } }] : []),
       { type: 'buttons', items: [
         { label: 'Put trial head on', hidden: S.trial.onTrunnion, onClick: () => { S.trial.onTrunnion = true; P.reduceTrial(false); P.syncUsedInstruments(); } },
         { label: 'Reduce', primary: !S.trial.reduced, hidden: S.trial.reduced, onClick: () => P.reduceTrial(true) },

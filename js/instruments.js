@@ -201,6 +201,54 @@ const CATALOG = [
 for (const c of CATALOG) c.name = c.id === 'saw' ? sawName(c.name) : instName(c.id, c.name);
 export const INSTRUMENT_NAMES = Object.fromEntries(CATALOG.map(c => [c.id, c.name]));
 
+// How each instrument sits in the hand when picked up in VR.
+//  front: the tip points out of the front of the controller (like a pen, knife or pistol grip).
+//  tail:  the handle is in the fist and the shaft comes out of the little-finger end (chisel, broach, stem, mallet).
+// up: the instrument's own direction (local) that faces the top of the hand. Not listed (Charnley, heads, liner):
+// it stays at the angle it had when you took hold of it.
+const HOLD = {
+  scalpel: ['front', [-1, 0, 0]], diathermy: ['front', [0, 0, 1]], marker: ['front', [0, 0, 1]],
+  langenbeck: ['front', [0, 0, 1]], hohmann: ['front', [0, 0, 1]], pin: ['front', [0, 0, 1]],
+  needleholder: ['front', [0, 0, 1]], rongeur: ['front', [0, 0, 1]], screwdriver: ['front', [0, 0, 1]],
+  neckguide: ['front', [0, 0, 1]], saw: ['front', [0, 0, -1]], skid: ['front', [0, 0, 1]],
+  headgauge: ['front', [0, 0, 1]], reamer: ['front', [0, 0, 1]],
+  boxchisel: ['tail', [1, 0, 0]], awl: ['tail', [1, 0, 0]], broach: ['tail', [1, 0, 0]], planer: ['tail', [1, 0, 0]],
+  stemfinal: ['tail', [1, 0, 0]], introducer: ['tail', [1, 0, 0]], corkscrew: ['tail', [1, 0, 0]], mallet: ['tail', [1, 0, 0]],
+};
+export const holdOf = (it) => HOLD[it.id.replace(/\d+$/, '')] || null;
+
+// Where the instrument sits relative to the hand frame (Slot.pose), or null to keep the grab-time angle.
+// Controller grip space (WebXR): -Z along the fist toward the thumb, +Z out of the little-finger end, +Y toward the arm.
+// The front of a controller is its pointer ray. Hand tracking (middle metacarpal): -Z toward the fingers, +Y the back
+// of the hand, little finger toward +X on the right hand and -X on the left.
+export function holdOffset(it, s) {
+  const h = holdOf(it); if (!h) return null;
+  let T, U;
+  if (s.isHand) {
+    const pinky = new THREE.Vector3(s.side === 'left' ? -1 : 1, 0, 0);
+    if (h[0] === 'front') { T = new THREE.Vector3(0, 0, -1); U = new THREE.Vector3(0, 1, 0); }
+    else { T = pinky; U = new THREE.Vector3(0, 0, -1); }
+  } else if (h[0] === 'front') {
+    // the pointer ray's direction and top, in the grip frame (a fixed tilt on each controller)
+    const q = new THREE.Quaternion();
+    if (!s.sim) { s.gripSpace.updateMatrixWorld(true); s.ray.updateMatrixWorld(true);
+      const qg = new THREE.Quaternion(), qr = new THREE.Quaternion(), v = new THREE.Vector3();
+      s.gripSpace.matrixWorld.decompose(v, qg, new THREE.Vector3()); s.ray.matrixWorld.decompose(v, qr, new THREE.Vector3());
+      q.copy(qg).invert().multiply(qr); }
+    T = new THREE.Vector3(0, 0, -1).applyQuaternion(q); U = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
+  } else { T = new THREE.Vector3(0, 0, 1); U = new THREE.Vector3(0, -1, 0); }
+  U.addScaledVector(T, -U.dot(T)).normalize();
+  // instrument frame: tip direction is local -Y, 'up' is h[1]
+  const a = new THREE.Vector3(0, -1, 0), b = new THREE.Vector3().fromArray(h[1]);
+  const Mh = new THREE.Matrix4().makeBasis(T, U, T.clone().cross(U));
+  const Mi = new THREE.Matrix4().makeBasis(a, b, a.clone().cross(b));
+  const R = Mh.multiply(Mi.transpose());
+  // the grip point of the instrument sits in the hand (for hand tracking: in the palm, ahead of the metacarpal base)
+  const g = new THREE.Vector3(0, it.grip, it.gripZ || 0).applyMatrix4(R).negate();
+  if (s.isHand) g.add(new THREE.Vector3(0, -0.02, -0.035));
+  return R.setPosition(g);
+}
+
 export class Instruments {
   constructor(app) {
     this.app = app; this.items = []; this.byId = {};

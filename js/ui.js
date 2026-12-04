@@ -43,6 +43,7 @@ export class UI {
     for (const b of document.querySelectorAll('#leg button')) b.onclick = () => app.proc.legPreset(b.dataset.p);
     app.structs.listeners.push(() => { if (!$('structs').hidden) this.syncStructs(); });
     if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-vr').then((ok) => { if (ok) { $('btnVR').hidden = false; $('btnVR').onclick = () => app.vr.enter(); } }).catch(() => {});
+    app.passthrough.check().then((ok) => { if (ok) { $('btnAR').hidden = false; $('btnAR').onclick = () => app.vr.enter(true); } });
     this.stroke = null; this.strokeLine = null;
     this.ray = new THREE.Raycaster();
     const el = app.renderer.domElement;

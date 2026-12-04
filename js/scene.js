@@ -29,14 +29,14 @@ export function buildTheatre(renderer, scene) {
   spot.target.position.set(0, 1.1, -0.5); scene.add(spot, spot.target);
   // floor
   const floor = new THREE.Mesh(new THREE.CircleGeometry(6, 48), new THREE.MeshStandardMaterial({ color: 0x5d6b66, roughness: 0.85 }));
-  floor.rotation.x = -Math.PI / 2; scene.add(floor);
+  floor.rotation.x = -Math.PI / 2; floor.userData.room = true; scene.add(floor);
   // OR light heads
   const lampMat = new THREE.MeshStandardMaterial({ color: 0xd8dde0, roughness: 0.4, metalness: 0.2 });
   for (const [x, z] of [[0.2, 0.3], [-0.7, -0.9]]) {
     const head = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.08, 40), lampMat);
-    head.position.set(x, 2.55, z); scene.add(head);
+    head.position.set(x, 2.55, z); head.userData.room = true; scene.add(head);
     const lens = new THREE.Mesh(new THREE.CircleGeometry(0.29, 40), new THREE.MeshBasicMaterial({ color: 0xfffbe8 }));
-    lens.rotation.x = Math.PI / 2; lens.position.set(x, 2.508, z); scene.add(lens);
+    lens.rotation.x = Math.PI / 2; lens.position.set(x, 2.508, z); lens.userData.room = true; scene.add(lens);
   }
 }
 

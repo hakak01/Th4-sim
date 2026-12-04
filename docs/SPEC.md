@@ -47,5 +47,7 @@ Each step has a goal, instruments, what to do in VR and on a computer, common er
 ## VR and computer
 - Quest 3: controllers or hand tracking; pick up instruments from a tray, cut, pull, touch to name;
   wrist menu for labels, structures, leg positions, restart and exit.
+- Passthrough (Quest 3): the table, drapes and patient stand in your own room; the theatre room is hidden.
+  The wrist menu switches the theatre room back on and off. Table − / Table + match the height to a real table.
 - Computer: every hand action has a panel or mouse backup, so the whole case can be finished.
 - Sound and vibration: mallet, saw, reamer, clicks, warnings, made with Web Audio.

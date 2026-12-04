@@ -229,7 +229,7 @@ export function STEPS(P) {
     },
     toolLines: (it) => {
       if (it.id === 'neckguide' && P._guide) { const g = P._guide; return [`Level above LT ${mm(g.level)} mm (target ${mm(S.targets.neckLevel)})`, `Angle to shaft ${g.angle.toFixed(0)}° (plan ${P.plan.cutAngle}°)`, `Front-back tilt ${g.tilt.toFixed(0)}°`, g.nearNeck ? 'Trigger, or hold still: mark the line' : 'Bring the guide onto the neck']; }
-      if (it.id === 'saw' && P.sawPass) return [`Cut ${Math.round(P.sawCoverage() * 100)}% through`];
+      if (it.id === 'saw' && P.sawPass) return [`Cut ${Math.round(P.sawCoverage() * 100)}% through`, 'Blade held in the cut: draw it back to take it out'];
       return null;
     },
     canNext: () => S.neck.done, blockMsg: 'Cut the femoral neck first.',

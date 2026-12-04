@@ -54,7 +54,7 @@ export const FIX = {
     const m = new THREE.Mesh(new THREE.CircleGeometry(r, 40), ghostMat(color, 0.3)); m.renderOrder = 25;
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n); m.position.copy(p); return m;
   },
-  idealStemFit() { const sz = stemSize(this.plan.stem); return { sz, fit: this.fitBroach(sz, this.S.targets.version, 0, 0) }; },
+  idealStemFit() { const sz = stemSize(this.plan.stem); return { sz, fit: this.fitBroach(sz, this.S.targets.version, 0, 0, true) }; }, // the template: intact bone, cut at the planned level
   // the best trial neck and head for the implants you have now: leg length and offset closest to before surgery
   bestTrial() {
     const S = this.S; if (!S.broach.M || !S.broach.sz) return null; let best = null;
@@ -166,7 +166,7 @@ export const FIX = {
     const r = this.reconstruction(S.broach.M, sz, S.trial.high, S.trial.headLen, this.cupC);
     const sh = this.shoulderHeight(S.broach.M, sz); const ideal = this.idealStemFit(); const shI = this.shoulderHeight(ideal.fit.M, ideal.sz);
     const cupD = this.cupC.clone().sub(this.A);
-    return { r, L: r.lld * 1000, O: r.offset * 1000, tension: r.lld * 800 + r.offset * 300 - this.softRelease(), sh: sh * 1000, shI: shI * 1000, toCut: (sh - S.neck.level) * 1000, cut: S.neck.level * 1000, cutT: S.targets.neckLevel * 1000, cupSup: cupD.z * 1000, cupMed: cupD.x * 1000 };
+    return { r, L: r.lld * 1000, O: r.offset * 1000, tension: r.lld * 800 + r.offset * 300 - this.softRelease(), sh: sh * 1000, shI: shI * 1000, toCut: this.shoulderToCut(S.broach.M, sz) * 1000, cut: S.neck.level * 1000, cutT: S.targets.neckLevel * 1000, cupSup: cupD.z * 1000, cupMed: cupD.x * 1000 };
   },
   softRelease() { return (this.S.trial.softRel || 0); },
   reductionReport(N) {

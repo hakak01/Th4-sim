@@ -34,6 +34,18 @@
   the leg (only their shared movement, plus half of the largest gap), so no false "Too much force" errors.
   Tested headless with simulated hands: bend knee → flex hip → IR dislocates the hip with one hand and with two.
   Merged into main (PR #6, 2026-12-04).
+- Neck cut by hand (VR), js/hand.js sawFrame/holdSawInKerf: once the running blade enters bone, the kerf holds it.
+  The saw stays in the plane of the cut it started (it can slide forward, back and sideways in that plane and sweep),
+  so a shaking hand cannot tilt it or step the cut. It comes out when you draw it back out of the bone, or pull the
+  hand clearly away (more than 3 cm off the plane or 25°). Releasing the trigger keeps it in the cut; a cut that
+  is 90% through finishes. Any level, angle and front-back tilt is kept as cut.
+- The cut changes the stem and the leg (js/proc.js): bone your cut removed no longer grips the broach
+  (cutSkip in fitBroachFull); "shoulder to cut" is measured to your real (tilted) plane at the medial shoulder
+  (shoulderToCut). After the cut the feedback says which stem size sits level with it and the leg length that gives
+  with the planned neck and head (cutPrediction). A front-back tilt over 10° is reported. A collared stem (CORAIL KLA)
+  stops with its collar on the calcar: if the broach sat below the cut and the calcar was not planed, the final stem
+  stands that much prouder and the leg is longer (collarLift, stemM; used for the final reduction, the head
+  position and the X-ray). The template ("Show ideal") still uses intact bone.
 
 ## Known limits
 - Knee bends about one fixed axis: around 120° flexion there is a small gap between tibia and condyles.
@@ -46,6 +58,9 @@
   moved across the room to match a real table, only raised or lowered (Table − / Table +).
 - Leg handling weights (one hand on the foot) tuned headless only; the feel still to be checked on a Quest 3.
 - The automated full-case script is not in the repo; after the leg bones, only a step-by-step smoke test was run.
+- In this canal-fit model a press-fit stem grips 30–60 mm below the lesser trochanter, so a lower or higher cut
+  does not by itself move a collarless stem: the leg changes through the stem size you choose to reach the cut
+  (and through the collar on a collared stem). The saw lock is tested headless with a simulated shaking hand only.
 
 ## Still estimated ("approx." in the menu)
 - Stem width and thickness for every brand (shared canal-fit model).
@@ -63,5 +78,6 @@
 - Check reduction by hand (trial and final steps) with one hand on the foot: the knee now moves, so pulling
   for traction may straighten the knee before traction is felt; the guide says to use two hands.
 - Optional: drag the leg with the mouse on a computer (left-drag on the leg would then not turn the camera).
+- Check the saw lock on Quest 3: does the blade feel held in the cut; are 3 cm / 25° good release limits?
 
 Teaching model only. Not for clinical decisions. Product names belong to their owners (see CREDITS.txt).

@@ -8,7 +8,7 @@ import { openGLSL, ZONE_FN } from './deform.js';
 import { sampleVol, volTexture } from './assets.js';
 import { stemSize, stemUniforms, headCentreStem, stemFrame, seatBroach, stemContact, stemMesh, cupMesh, reamerMesh, sawMesh, charnleyMesh, cortexT, NECK_ANGLE } from './implants.js';
 import { NAMES } from './scene.js';
-import { SYS, stemSizes, stemLabel, sizeLabel, necks, neckOf, neckOk, neckName, headDiams, headOffsets, defaultHeadLen, snapHead, setHeadMat, headLabel, minCupFor, cupRange, implantRecord } from './systems.js';
+import { SYS, stemSizes, stemLabel, sizeLabel, necks, neckOf, neckOk, neckName, headDiams, headOffsets, defaultHeadLen, snapHead, setHeadMat, headLabel, minCupFor, headFits, headFitMsg, cupRange, implantRecord } from './systems.js';
 import { LAYER, FLAP } from './deform.js';
 
 const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -69,7 +69,7 @@ export class Procedure {
     const cupC = this.A.clone().add(new THREE.Vector3(0.003, 0, -0.001));
     const plan = { cup: od, cupC, version: 12 };
     // the largest head this cup takes (36 mm when it fits)
-    plan.headD = [...headDiams()].reverse().find(d => d <= 36 && od >= minCupFor(d)) || headDiams()[0];
+    plan.headD = [...headDiams()].reverse().find(d => d <= 36 && headFits(d, od)) || headDiams()[0];
     let best = null; const nSz = stemSizes();
     for (let k = 1; k <= nSz; k++) {
       const sz = stemSize(k);
@@ -1005,9 +1005,9 @@ Object.assign(Procedure.prototype, {
   reduceTrial(doReduce, byHand, traction) {
     const S = this.S, app = this.app; if (!S.broach.done || !S.cup.done) { app.ui.toast('You need a seated broach and a cup.'); return; }
     if (!S.liner.done) { app.ui.toast('Seat the liner first.'); return; }
-    if (S.cup.size < minCupFor(S.trial.headD)) { // the liner for this head needs a bigger shell
-      const d = [...headDiams()].reverse().find(x => S.cup.size >= minCupFor(x)) || headDiams()[0];
-      app.ui.toast(`A ${S.trial.headD} mm ${SYS().heads.name} head needs a ${SYS().cup.name} shell of ${minCupFor(S.trial.headD)} mm or more: using ${d} mm.`);
+    if (!headFits(S.trial.headD, S.cup.size)) { // no liner for this head in this shell size
+      const d = [...headDiams()].reverse().find(x => headFits(x, S.cup.size)) || headDiams()[0];
+      app.ui.toast(`${headFitMsg(S.trial.headD)}: using ${d} mm.`);
       S.trial.headD = d; S.trial.headLen = snapHead(d, S.trial.headLen); app.instruments && (app.instruments.rebuild('trialhead'), app.instruments.rebuild('headfinal'));
     }
     if (!neckOk(S.trial.high, S.broach.sz.k)) { app.ui.toast(`${neckName(S.trial.high)} is not made in ${stemLabel(S.broach.sz.k)}: using ${neckName(0)}.`); S.trial.high = 0; }

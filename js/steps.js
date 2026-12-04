@@ -6,7 +6,7 @@ import { setCutPath, G } from './mats.js';
 import { LAYER } from './deform.js';
 import { FEM_SHIFT, ACET_SHIFT } from './proc.js';
 import { NAMES } from './scene.js';
-import { SYS, branded, stemSizes, sizeLabel, stemLabel, necks, neckIdx, neckOk, neckName, headDiams, headOffsets, nearestIdx, snapHead, headLabel, headMats, setHeadMat, cupRange, instName, sawName, minCupFor } from './systems.js';
+import { SYS, branded, stemSizes, sizeLabel, stemLabel, necks, neckIdx, neckOk, neckName, headDiams, headOffsets, nearestIdx, snapHead, headLabel, headMats, setHeadMat, cupRange, instName, sawName, headFits, headFitMsg } from './systems.js';
 
 const mm = (m) => (m * 1000).toFixed(0);
 const R2D = 180 / Math.PI;
@@ -497,7 +497,7 @@ export function STEPS(P) {
         app.instruments.rebuild('headfinal'); if (S.fin.head) P.showFinalStem(); P.reduceTrial(false);
       } }] : []),
       { type: 'choice', id: 'hl', label: 'Head length', options: headOffsets(S.trial.headD).map(headLabel), get: () => nearestIdx(headOffsets(S.trial.headD), S.trial.headLen), set: (i) => { S.trial.headLen = headOffsets(S.trial.headD)[i]; P.reduceTrial(false); } },
-      { type: 'choice', id: 'hd', label: 'Head diameter', options: headDiams().map(String), get: () => headDiams().indexOf(S.trial.headD), set: (i) => { const d = headDiams()[i]; if (S.cup.size < minCupFor(d)) { app.ui.toast(`A ${d} mm head needs a ${SYS().cup.name} shell of ${minCupFor(d)} mm or more.`); return; } S.trial.headD = d; S.trial.headLen = snapHead(d, S.trial.headLen); app.instruments.rebuild('trialhead'); app.instruments.rebuild('headfinal'); P.reduceTrial(false); } },
+      { type: 'choice', id: 'hd', label: 'Head diameter', options: headDiams().map(String), get: () => headDiams().indexOf(S.trial.headD), set: (i) => { const d = headDiams()[i]; if (!headFits(d, S.cup.size)) { app.ui.toast(`${headFitMsg(d)}.`); return; } S.trial.headD = d; S.trial.headLen = snapHead(d, S.trial.headLen); app.instruments.rebuild('trialhead'); app.instruments.rebuild('headfinal'); P.reduceTrial(false); } },
       { type: 'buttons', items: [
         { label: 'Put trial head on', hidden: S.trial.onTrunnion, onClick: () => { S.trial.onTrunnion = true; P.reduceTrial(false); P.syncUsedInstruments(); } },
         { label: 'Reduce', primary: !S.trial.reduced, hidden: S.trial.reduced, onClick: () => P.reduceTrial(true) },

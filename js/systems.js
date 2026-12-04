@@ -144,18 +144,20 @@ export const SYSTEMS = {
       length: genericL, offset: genericOff, coat: 1.0, grooves: true, look: 'ha',
       necks: [
         { id: 'STD', name: '135° standard', short: 'Std 135°', nsa: 135 },
-        { id: 'LAT', name: '135° lateralised', short: 'Lat 135°', nsa: 135, dOff: 6 }, // offset gain approx.
-        { id: 'CV', name: '125° standard', short: '125°', nsa: 125 },
+        { id: 'LAT', name: '135° high offset (lateral)', short: 'HO 135°', nsa: 135, dOff: 6 }, // offset gain approx.
+        { id: 'CV', name: '125° coxa vara', short: '125° CV', nsa: 125 },
       ],
       // Manufacturer test data: the 125° size 1 stem should not be used with heads above 32 mm with a +7 mm neck.
       rule: (sz, neck, headD, hl) => sz.label === '1' && neck.id === 'CV' && headD > 32 && hl >= 0.0069 ? 'Meril: the 125° size 1 LATITUD stem is not recommended with a head above 32 mm and a +7 mm neck length. Choose a shorter head or a 32 mm head.' : null,
     },
     cup: { name: 'LATITUD', desc: 'Modular titanium alloy (Ti6Al4V ELI) shell, commercially pure titanium coated, two or three screw holes.', min: 40, max: 70, look: 'plasma', liner: 'LATITUD HXLPE liner', holes: () => 3 },
-    heads: { name: 'LATITUD', taper: '12/14', diams: [28, 32, 36], offsets: { 28: [-3.5, 0, 3.5, 7], 32: [-3.5, 0, 3.5, 7], 36: [-3.5, 0, 3.5, 7] }, minCup: { 36: 50 }, mats: ['cocr', 'delta'] },
+    // published (Meril brochure, hip compatibility table): 28 mm heads in 40–58 mm shells, 32 mm from 46 mm, 36 mm from 50 mm
+    // (22 mm heads in 40–44 mm and 40 mm heads from 56 mm are not offered in the trainer)
+    heads: { name: 'LATITUD', taper: '12/14', diams: [28, 32, 36], offsets: { 28: [-3.5, 0, 3.5, 7], 32: [-3.5, 0, 3.5, 7], 36: [-3.5, 0, 3.5, 7] }, minCup: { 32: 46, 36: 50 }, maxCup: { 28: 58 }, mats: ['cocr', 'delta'] },
     inst: { broach: 'LATITUD broach on handle', stemfinal: 'LATITUD uncemented stem (final)', introducer: 'LATITUD cup impactor', liner: 'LATITUD liner', trialhead: 'LATITUD trial head', headfinal: 'LATITUD head (final)' },
-    notes: ['Published: uncemented HA-coated stem with 135° standard, 135° lateralised and 125° necks; titanium-coated shells 40–70 mm with an HXLPE liner; CoCr and BIOLOX delta heads (US FDA 510(k) K172857); a +7 mm head option.', 'Approx.: stem sizes (0–10; one Meril page lists 00–10), stem lengths and offsets, the lateralised offset gain, the head lengths other than +7, stem width and thickness. The Meril website did not answer when these were checked.'],
+    notes: ['Published: uncemented stem sizes 0–10 in all three necks (135° standard, 135° high offset/lateral, 125° coxa vara), Ti-6Al-4V with HA below the resection line, vertical and horizontal grooves, 12/14 taper; titanium-coated shells 40–70 mm with HXLPE liners and the shell–liner–head table; CoCr and BIOLOX delta heads (US FDA 510(k) K172857); a +7 mm head option.', 'Approx.: stem lengths and offsets, the high-offset gain, head lengths other than +7, stem width and thickness (not in the brochure or the FDA summary).'],
     sources: [
-      ['Meril: LATITUD hip replacement system', 'https://www.merillife.com/our-products/orthopedics/latitud-hip-replacement-system'],
+      ['Meril: LATITUD hip replacement system (brochure MH/BRC/HS/001 Rev-00: sizes, compatibility table)', 'https://www.merillife.com/our-products/orthopedics/latitud-hip-replacement-system'],
       ['LATITUD in hip fracture: shell and head ranges (Cureus 2025, PMC)', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12166103/'],
       ['US FDA 510(k) K172857 summary (components and materials)', 'https://www.accessdata.fda.gov/cdrh_docs/pdf17/K172857.pdf'],
     ],
@@ -229,6 +231,10 @@ export const headRef = () => (active.heads.ref || 0) / 1000; // the head length 
 export const cupHoles = (od) => (active.cup.holes ? active.cup.holes(od) : 3);
 export const headLabel = (hl) => { const v = Math.round(hl * 10000) / 10; return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v); };
 export const minCupFor = (d) => { const m = active.heads.minCup || {}; let r = 0; for (const [k, v] of Object.entries(m)) if (d >= Number(k)) r = Math.max(r, v); return r; };
+// the largest shell a head size has a liner for (e.g. LATITUD 28 mm liners stop at the 58 mm shell)
+export const maxCupFor = (d) => ((active.heads.maxCup || {})[d] || 999);
+export const headFits = (d, od) => od >= minCupFor(d) && od <= maxCupFor(d);
+export const headFitMsg = (d) => { const lo = minCupFor(d), hi = maxCupFor(d); return `A ${d} mm ${active.heads.name} head needs a ${active.cup.name} shell of ${hi < 999 ? `${lo || cupRange()[0]}–${hi} mm` : `${lo} mm or more`}`; };
 export const headMats = () => active.heads.mats.map(id => ({ id, ...HEAD_MATS[id] }));
 export const headMat = (i) => HEAD_MATS[active.heads.mats[Math.max(0, Math.min(active.heads.mats.length - 1, i | 0))]] || HEAD_MATS.cocr;
 export const cupRange = () => [active.cup.min, active.cup.max];

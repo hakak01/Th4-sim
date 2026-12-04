@@ -33,6 +33,7 @@
   follows the hand. Two hands (knee + foot): a small mismatch between the hands no longer counts as force on
   the leg (only their shared movement, plus half of the largest gap), so no false "Too much force" errors.
   Tested headless with simulated hands: bend knee → flex hip → IR dislocates the hip with one hand and with two.
+  Merged into main (PR #6, 2026-12-04).
 
 ## Known limits
 - Knee bends about one fixed axis: around 120° flexion there is a small gap between tibia and condyles.
@@ -57,5 +58,10 @@
 - Optional: Zimmer Biomet Taperloc, Exeter (cemented).
 - Check passthrough on Quest 3; optional "place the table here" for passthrough.
 - Check the leg and foot bones in VR; add the full-case test script to the repo (e.g. tools/).
+- Check leg handling on Quest 3 (one hand on the foot, and knee + foot): if it feels too stiff or too loose,
+  tune wBase / wBack in js/rig.js solveGrabMulti.
+- Check reduction by hand (trial and final steps) with one hand on the foot: the knee now moves, so pulling
+  for traction may straighten the knee before traction is felt; the guide says to use two hands.
+- Optional: drag the leg with the mouse on a computer (left-drag on the leg would then not turn the camera).
 
 Teaching model only. Not for clinical decisions. Product names belong to their owners (see CREDITS.txt).

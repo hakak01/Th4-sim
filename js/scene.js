@@ -200,6 +200,9 @@ export const MESHDEF = {
   capsule: { kind: 'capsule', layer: 'capsule', lb: LAYER.capsule, side: 'double', rough: 0.35, zone: true },
   labrum: { kind: 'labrum', side: 'double', lb: LAYER.labrum }, teres: { kind: 'labrum', lb: LAYER.labrum },
   femur: { kind: 'bone', rough: 0.6, rigid: 'femur' }, hip: { kind: 'bone', rough: 0.6, rigid: 'pelvis' },
+  // below the knee: bones only (from Frac-sim-vr, same Z-Anatomy / BodyParts3D frame), so the leg and foot position can be seen
+  tibia: { kind: 'bone', rough: 0.6, rigid: 'tibia' }, fibula: { kind: 'bone', rough: 0.6, rigid: 'tibia' },
+  foot: { kind: 'bone', rough: 0.6, rigid: 'tibia' }, patella: { kind: 'bone', rough: 0.6, rigid: 'patella' },
 };
 const NERVES = ['sciatic', 'sgn', 'nqf', 'femn', 'obn', 'pfcn', 'pudn'];
 const ARTS = ['sga', 'iga', 'mfca', 'lfca', 'fa', 'dfa', 'perf', 'ipa', 'oba'];
@@ -217,6 +220,7 @@ export const NAMES = {
   sga: 'Superior gluteal artery', iga: 'Inferior gluteal artery', perf: 'Perforating artery', fa: 'Femoral artery', fv: 'Femoral vein', femn: 'Femoral nerve',
   labrum: 'Acetabular labrum', teres: 'Ligamentum teres', psoas: 'Psoas', iliacus: 'Iliacus', addmag: 'Adductor magnus', bflh: 'Biceps femoris',
   semit: 'Semitendinosus', semim: 'Semimembranosus', rf: 'Rectus femoris',
+  tibia: 'Tibia', fibula: 'Fibula', patella: 'Patella', foot: 'Bones of the foot',
 };
 
 function principalAxis(pos) {
@@ -242,6 +246,8 @@ export function buildAnatomy(assets, cuts) {
     const mesh = new THREE.Mesh(a.geom, mat);
     mesh.name = key; mesh.frustumCulled = false;
     mesh.userData = { key, def };
+    if (a.parts) mesh.userData.parts = a.parts;
+    if (def.rigid === 'patella') mesh.matrixAutoUpdate = false; // set from the knee angle (Rig.Mpat)
     group.add(mesh);
     items[key] = mesh;
   }
@@ -304,6 +310,7 @@ const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)
 export class Picker {
   constructor(items, keys, femurGroup) {
     this.list = []; this.byKey = {}; this.femurGroup = femurGroup;
+    this.groups = { femur: femurGroup }; // rigid bones that move with the leg: picked in their own rest frame under a group that carries the pose
     for (const k of keys) this.addMesh(k, items[k], true);
     this.dirty = true; this.markAll();
   }
@@ -324,11 +331,11 @@ export class Picker {
     }
     pm.visible = false; pm.matrixAutoUpdate = false;
     this.list.push(pm); this.byKey[k] = pm;
-    if (!initial && this.parent) { (pm.userData.rigid === 'femur' ? this.femurGroup : this.parent).add(pm); this.dirty = true; }
+    if (!initial && this.parent) { (this.groups[pm.userData.rigid] || this.parent).add(pm); this.dirty = true; }
     return pm;
   }
   remove(k) { const pm = this.byKey[k]; if (!pm) return; pm.parent && pm.parent.remove(pm); this.list = this.list.filter(p => p !== pm); delete this.byKey[k]; }
-  attach(parent) { this.parent = parent; for (const p of this.list) (p.userData.rigid === 'femur' ? this.femurGroup : parent).add(p); }
+  attach(parent) { this.parent = parent; for (const p of this.list) (this.groups[p.userData.rigid] || parent).add(p); }
   // Meshes are refreshed a few thousand vertices at a time (about 2 ms per frame) so moving the leg never stalls the headset.
   markAll() { for (const p of this.list) if (!p.userData.rigid) p.userData.dirty = true; this.dirty = true; }
   maybeUpdate(Mfem, Mtib, budgetMs = 2) {
@@ -452,7 +459,7 @@ export class Picker {
         const local = pm.worldToLocal(h.point.clone());
         const r = this.resolve(pm, h.face.a, h.face.b, h.face.c, local);
         if (r.discarded) continue;
-        const body = pm.userData.rigid === 'femur' ? local.clone().applyMatrix4(pm.parent.matrix) : local;
+        const body = this.groups[pm.userData.rigid] ? local.clone().applyMatrix4(pm.parent.matrix) : local;
         out.push({ key: pm.userData.key, point: h.point, body, rest: r.rest, normal: r.normal, restNormal: r.restNormal, distance: h.distance, face: h.face, obj: pm });
         break; // nearest kept part of this mesh is enough
       }

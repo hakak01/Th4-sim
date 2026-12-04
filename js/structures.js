@@ -31,6 +31,9 @@ const S = {
   tal: ['Transverse acetabular ligament', 'Capsule and ligaments', 'Bridges the acetabular notch inferiorly. A guide to cup depth and version.'],
   pulvinar: ['Pulvinar (fat pad in the cotyloid fossa)', 'Capsule and ligaments', 'Clear it with a rongeur to see the floor of the fossa: the limit for medial reaming.'],
   femur: ['Femur', 'Bones'], hip: ['Pelvis', 'Bones'],
+  tibia: ['Tibia', 'Bones', 'With the knee bent to 90°, the tibia is the reference line for stem anteversion.'],
+  fibula: ['Fibula', 'Bones'], patella: ['Patella', 'Bones', 'Shows how the leg is turned: it faces forward when the hip is in neutral rotation.'],
+  foot: ['Bones of the foot', 'Bones', 'Shows where the foot is: in the posterior approach the leg is flexed, adducted and internally rotated to dislocate the hip.'],
   sciatic: ['Sciatic nerve', 'Nerves', 'Leaves the pelvis below piriformis and runs over the short rotators and quadratus femoris. Protect it.'],
   sgn: ['Superior gluteal nerve', 'Nerves', 'Leaves the greater sciatic notch above piriformis to supply gluteus medius, minimus and TFL.'],
   pfcn: ['Posterior femoral cutaneous nerve', 'Nerves'],
@@ -86,14 +89,33 @@ export function landmark(key, rest, L, P) {
     if (rest.z > A.z + 0.025) return ['Ilium', ''];
     return ['Pelvis', ''];
   }
+  if (key === 'tibia') {
+    if (rest.distanceTo(V(L.malM)) < 0.02) return ['Medial malleolus', ''];
+    if (rest.z > L.knee[2] - 0.06) return ['Tibial plateau and tubercle', ''];
+    return ['Tibial shaft', ''];
+  }
+  if (key === 'fibula') {
+    if (rest.distanceTo(V(L.malL)) < 0.025) return ['Lateral malleolus', ''];
+    if (rest.z > L.knee[2] - 0.07) return ['Fibular head', 'The common peroneal nerve winds round the fibular neck just below it.'];
+    return ['Fibular shaft', ''];
+  }
   return null;
+}
+
+// which bone of the foot a rest-frame point is on (nearest vertex, then its bone)
+function footBone(rest, app) {
+  const m = app.anat.items.foot; const parts = m && m.userData.parts; if (!parts) return null;
+  const p = m.geometry.attributes.position; let bi = 0, bd = Infinity;
+  for (let i = 0; i < p.count; i += 2) { const dx = p.getX(i) - rest.x, dy = p.getY(i) - rest.y, dz = p.getZ(i) - rest.z; const d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; bi = i; } }
+  const part = parts.find(q => bi >= q.v0 && bi < q.v1); return part ? part.name : null;
 }
 
 // what to say for a touched or pointed-at structure
 export function labelFor(key, rest, app) {
   const st = STRUCT[key]; if (!st) return null;
-  const lm = (key === 'femur' || key === 'hip') && rest ? landmark(key, rest, app.assets.L, app.proc) : null;
-  if (lm) return { title: lm[0] === 'Pelvis' ? 'Pelvis' : (key === 'femur' ? 'Femur – ' : 'Pelvis – ') + lm[0], note: lm[1] };
+  if (key === 'foot' && rest) { const b = footBone(rest, app); if (b) return { title: b, note: st.note }; }
+  const lm = ['femur', 'hip', 'tibia', 'fibula'].includes(key) && rest ? landmark(key, rest, app.assets.L, app.proc) : null;
+  if (lm) return { title: lm[0] === 'Pelvis' ? 'Pelvis' : ({ femur: 'Femur – ', hip: 'Pelvis – ' }[key] || '') + lm[0], note: lm[1] || st.note };
   return { title: st.name, note: st.note };
 }
 

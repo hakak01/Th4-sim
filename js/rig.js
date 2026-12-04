@@ -1,6 +1,7 @@
 // Limb kinematics in the body frame (metres; +X patient left, +Y posterior, +Z superior).
 import * as THREE from 'three';
 const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
+const PAT_RATIO = 0.7; // patellar flexion / knee flexion
 
 export class Rig {
   constructor(L) {
@@ -15,7 +16,8 @@ export class Rig {
     this.headF = this.H.clone();   // head centre in femur frame (prosthetic after THA)
     this.joint = this.H.clone();   // joint centre in pelvis frame
     this.shift = new THREE.Vector3(); // extra translation (dislocation / retraction)
-    this.Mfem = new THREE.Matrix4(); this.Mtib = new THREE.Matrix4(); this.Q = new THREE.Matrix4();
+    this.Mfem = new THREE.Matrix4(); this.Mtib = new THREE.Matrix4(); this.Mpat = new THREE.Matrix4(); this.Q = new THREE.Matrix4();
+    this.patShift = null; // patella pulled toward the knee axis (m) per 10 deg of knee flexion, fitted to the femur (fitPatella)
     this.update();
   }
   rotation(flex, add, rot) {
@@ -40,6 +42,17 @@ export class Rig {
     this.femurMatrix(this.pose, this.Mfem);
     this.Q = this.rotation(this.pose.flex, this.pose.add, this.pose.rot);
     this.Mtib.copy(this.Mfem).multiply(this.kneeMatrix(this.pose.knee));
+    this.Mpat.copy(this.Mfem).multiply(this.patellaMatrix(this.pose.knee));
+  }
+  // The patella glides on the trochlea and then the condyles: it turns about the knee axis by about two thirds of
+  // the knee angle, and comes closer to the axis as it moves onto the smaller distal radius of the condyles.
+  patellaMatrix(knee, shift) {
+    const K = this.K, a = Math.max(0, knee);
+    if (shift === undefined) { const t = this.patShift; shift = 0; if (t) { const f = Math.min(a / 10, t.length - 1.001); const i = Math.floor(f); shift = t[i] + (t[i + 1] - t[i]) * (f - i); } }
+    const R = new THREE.Matrix4().makeRotationAxis(this.tea, THREE.MathUtils.degToRad(PAT_RATIO * a));
+    const c = this.patC ? this.patC.clone().sub(K) : new THREE.Vector3(); c.addScaledVector(this.tea, -c.dot(this.tea)); // radial direction, rest frame
+    const toAxis = c.lengthSq() > 1e-9 ? c.normalize().multiplyScalar(-shift) : c;
+    return new THREE.Matrix4().makeTranslation(K.x, K.y, K.z).multiply(R).multiply(new THREE.Matrix4().makeTranslation(-K.x + toAxis.x, -K.y + toAxis.y, -K.z + toAxis.z));
   }
   // where a femur-rest point is now (body frame)
   femPoint(p) { return p.clone().applyMatrix4(this.Mfem); }
@@ -134,4 +147,27 @@ function solveN(A, b) {
     for (let r = 0; r < n; r++) if (r !== c) { const f = m[r][c] / m[c][c]; for (let k = c; k <= n; k++) m[r][k] -= f * m[c][k]; }
   }
   return m.map((r, i) => r[n] / r[i]);
+}
+
+// Fit how far the patella moves toward the knee axis at each 10 deg of knee flexion, so its back surface keeps the
+// same small gap to the femur as its closest fit in the first 60 deg (on the trochlea). Uses the femur's BVH (three-mesh-bvh).
+export function fitPatella(rig, femurGeom, patGeom) {
+  if (!femurGeom.boundsTree) femurGeom.computeBoundsTree();
+  const pp = patGeom.attributes.position; const pts = [];
+  const c = new THREE.Vector3(); for (let i = 0; i < pp.count; i++) c.add(new THREE.Vector3().fromBufferAttribute(pp, i)); c.multiplyScalar(1 / pp.count);
+  rig.patC = c;
+  for (let i = 0; i < pp.count; i += 3) pts.push(new THREE.Vector3().fromBufferAttribute(pp, i));
+  const hit = {}; const q = new THREE.Vector3();
+  const gap = (knee, shift) => { const M = rig.patellaMatrix(knee, shift); let g = 1; for (const p of pts) { q.copy(p).applyMatrix4(M); const r = femurGeom.boundsTree.closestPointToPoint(q, hit, 0, g); if (r && r.distance < g) g = r.distance; } return g; };
+  // reference gap: the smallest in the first 60 deg with no shift (where the patella sits deepest in the groove)
+  const raw = []; for (let k = 0; k <= 150; k += 10) raw.push(gap(k, 0));
+  const target = Math.max(0.002, Math.min(...raw.slice(0, 7)));
+  const out = [];
+  for (let k = 0, j = 0; k <= 150; k += 10, j++) {
+    let lo = -0.01, hi = 0.03;
+    for (let it = 0; it < 14; it++) { const m = (lo + hi) / 2; if (gap(k, m) > target) lo = m; else hi = m; }
+    out.push(lo);
+  }
+  rig.patShift = out; rig.update();
+  return { target, raw, shift: out };
 }

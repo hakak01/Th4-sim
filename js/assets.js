@@ -18,14 +18,15 @@ async function gunzip(url, onProgress) {
 
 export async function loadAssets(base, progress) {
   const man = await (await fetch(base + 'manifest.json')).json();
-  let done = 0; const total = 5;
+  let done = 0; const total = man.leg ? 6 : 5;
   const tick = (t) => { done++; progress && progress(done / total, t); };
-  const [anat, vf, vh, vs, fat] = await Promise.all([
+  const [anat, vf, vh, vs, fat, legb] = await Promise.all([
     gunzip(base + 'anat.txt', () => tick('Anatomy meshes')),
     gunzip(base + 'vol_femur.txt', () => tick('Femur volume')),
     gunzip(base + 'vol_hip.txt', () => tick('Pelvis volume')),
     gunzip(base + 'vol_sacrum.txt', () => tick('Sacrum volume')),
     gunzip(base + 'skinfat.txt', () => tick('Skin')),
+    man.leg ? gunzip(base + man.leg.file, () => tick('Leg and foot bones')) : null,
   ]);
   const lo = man.lo, hi = man.hi;
   const meshes = {};
@@ -50,6 +51,24 @@ export async function loadAssets(base, progress) {
     g.computeVertexNormals();
     g.computeBoundingSphere();
     meshes[m.key] = { geom: g, group: m.group, nv: m.nv };
+  }
+  // bones below the knee (tibia, fibula, patella, foot): rigid, they move with the tibia (the patella has its own matrix)
+  if (man.leg && legb) {
+    const { lo: l0, hi: h0 } = man.leg;
+    for (const m of man.leg.meshes) {
+      const q = new Uint16Array(legb, m.pos[0], m.pos[1]);
+      const pos = new Float32Array(q.length);
+      for (let i = 0; i < q.length; i++) { const k = i % 3; pos[i] = l0[k] + (q[i] / 65535) * (h0[k] - l0[k]); }
+      const idx = m.i32 ? new Uint32Array(legb, m.idx[0], m.idx[1]) : new Uint16Array(legb, m.idx[0], m.idx[1]);
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setIndex(new THREE.BufferAttribute(m.i32 ? new Uint32Array(idx) : new Uint16Array(idx), 1));
+      const w = new Uint8Array(m.nv * 2); if (m.key !== 'patella') for (let i = 0; i < m.nv; i++) w[i * 2 + 1] = 255;
+      g.setAttribute('skw', new THREE.BufferAttribute(w, 2, true));
+      g.setAttribute('ins', new THREE.BufferAttribute(new Uint8Array(m.nv), 1, true));
+      g.computeVertexNormals(); g.computeBoundingSphere();
+      meshes[m.key] = { geom: g, group: 'bone', nv: m.nv, parts: m.parts };
+    }
   }
   const vols = {};
   for (const [k, buf] of [['femur', vf], ['hip', vh], ['sacrum', vs]]) {

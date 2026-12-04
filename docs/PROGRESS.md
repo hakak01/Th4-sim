@@ -46,6 +46,9 @@
   stops with its collar on the calcar: if the broach sat below the cut and the calcar was not planed, the final stem
   stands that much prouder and the leg is longer (collarLift, stemM; used for the final reduction, the head
   position and the X-ray). The template ("Show ideal") still uses intact bone.
+  Tested headless: a simulated hand shaking ±5 mm / ±6° every frame kept the blade exactly in the plane (0.0 mm,
+  0.0°) through one continuous cut that finished at the aimed level and angle; full CORAIL case runs clean.
+  The lock ends when the saw is put down (instruments.js drop).
 
 ## Known limits
 - Knee bends about one fixed axis: around 120° flexion there is a small gap between tibia and condyles.

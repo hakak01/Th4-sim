@@ -12,6 +12,8 @@
 - Leg and foot bones (tibia, fibula, patella, 27 foot bones) from Frac-sim-vr, rigid with the tibia; the patella glides
   with the knee (turns 0.7 x knee angle, pulled onto the condyles; js/rig.js fitPatella). Shown in "Bones" and
   "See inside", listed in Structures > Bones, touch labels name each foot bone. No leg muscles, vessels or nerves.
+- Token-saving setup: CLAUDE.md (file map, rules, session routine), docs/SPEC.md, .claude/settings.json and
+  .rgignore keep assets/ out of reads and searches.
 
 ## Still estimated ("approx." in the menu)
 - Stem width and thickness for every brand (shared canal-fit model).

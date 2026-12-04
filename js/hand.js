@@ -241,7 +241,8 @@ export const HAND = {
     const powered = d.isHand ? inBone : d.trigger;
     if (this.sawPass) { // the blade leaves the cut only when you draw it back out of the bone
       const ps = this.sawPass;
-      const inKerf = inBone || [0.01, 0.025, 0.04].some(y => [-0.008, 0, 0.008].some(z => this.femurSD(new THREE.Vector3(0, y, z).applyMatrix4(M)) < 0));
+      // still in the cut: teeth or blade in bone, or the teeth not drawn back behind where the cut began
+      const inKerf = inBone || teeth[2].clone().sub(ps.p).dot(ps.u) > -0.004 || [0.01, 0.025, 0.04].some(y => [-0.008, 0, 0.008].some(z => this.femurSD(new THREE.Vector3(0, y, z).applyMatrix4(M)) < 0));
       if (inKerf) ps.inT = now;
       if (now - ps.inT > 0.3) { this.endSawPass(); return; }
       if (!powered) { if (now - ps.last > 0.4 && this.sawCoverage() >= 0.9) this.endSawPass(); return; }

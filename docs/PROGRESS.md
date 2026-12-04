@@ -19,11 +19,21 @@
   `immersive-ar` session) starts a WebXR passthrough session. The floor, theatre lights and dark background are
   hidden; table, drapes, screen, tray and patient stay. Wrist menu "Passthrough" switches the theatre room back
   (an opaque dome, because three.js r160 clears to see-through in this kind of session). Normal VR is unchanged.
+- In-hand hold (VR): an instrument picked up turns (0.15 s) into a fixed position in the hand (js/instruments.js
+  HOLD, holdOffset). "Front" tools (marker, scalpel, diathermy, retractors, pins, needle holder, rongeur,
+  screwdriver, neck guide, saw, skid, head gauge, reamer) point out of the front of the controller (its pointer
+  ray). "Tail" tools (box chisel, canal finder, broach, calcar planer, final stem, cup introducer, corkscrew,
+  mallet) have the handle in the fist and the shaft out of the little-finger end. Hand tracking: front = toward
+  the fingers, tail = little-finger side. Charnley, heads and liner keep the angle they were picked up at.
+- Broach and calcar planer lie over the trolley's push handle on the tray; a grab there now takes the instrument
+  first (before, it moved the trolley).
 
 ## Known limits
 - Knee bends about one fixed axis: around 120° flexion there is a small gap between tibia and condyles.
 - Patella ratio 0.7 x knee angle is an estimate, not from a measured study.
 - Leg and foot bones not yet checked on a Quest 3 headset.
+- In-hand hold only tested headless with simulated controllers and hands; the tilt and roll of each tool
+  (e.g. saw blade upright, scalpel edge down) still to be checked on a Quest 3.
 - Passthrough only tested headless with a faked session; not yet checked on a Quest 3 headset.
 - In passthrough the table stands where it is in VR (in front of where you stood at start); it cannot yet be
   moved across the room to match a real table, only raised or lowered (Table − / Table +).

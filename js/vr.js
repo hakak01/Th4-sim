@@ -13,6 +13,14 @@ import { Panel, Tag, C, F } from './panels.js';
 import { GROUPS, labelFor, nameOf, STRUCT } from './structures.js';
 import { sampleVol } from './assets.js';
 import { PULL_LIMIT } from './retract.js';
+import { holdOffset } from './instruments.js';
+
+// move matrix a part of the way (k, 0..1) toward matrix b: position lerp, rotation slerp
+function blendMat(a, b, k) {
+  const pa = new THREE.Vector3(), qa = new THREE.Quaternion(), pb = new THREE.Vector3(), qb = new THREE.Quaternion(), sc = new THREE.Vector3();
+  a.decompose(pa, qa, sc); b.decompose(pb, qb, new THREE.Vector3());
+  return new THREE.Matrix4().compose(pa.lerp(pb, k), qa.slerp(qb, k), sc);
+}
 
 const PW = 1024, PH = 1500;
 const DEEP_KEYS = ['gmed', 'gmin', 'tfl', 'piri', 'sgem', 'oint', 'igem', 'qf', 'oext', 'capsule', 'vl'];
@@ -348,8 +356,8 @@ export class VRControls {
     if (app.inspect && app.inspect.near(p)) { const G = app.inspect.g; G.updateMatrixWorld(true); this.hold[s.i] = { type: 'inspect', off: s.pose.clone().invert().multiply(G.matrixWorld) }; s.pulse(0.4, 30); this.say(''); return; }
     // the whole body out of the bed: grab it near the hip and it turns with your hand
     if (app.body && app.body.near(p)) { const B = app.body.pivot; B.updateMatrix(); this.hold[s.i] = { type: 'body', off: s.pose.clone().invert().multiply(B.matrix) }; s.pulse(0.4, 30); this.say(''); return; }
-    // 0b. the trolley's push handle
-    if (I.tray.visible && I.nearTrayHandle(p)) { this.hold[s.i] = { type: 'tray', off: s.pose.clone().invert().multiply(I.tray.matrixWorld) }; s.pulse(0.4, 30); this.say(''); return; }
+    // 0b. the trolley's push handle (an instrument lying over it is taken first)
+    if (I.tray.visible && I.nearTrayHandle(p) && !I.nearest(p, reach)) { this.hold[s.i] = { type: 'tray', off: s.pose.clone().invert().multiply(I.tray.matrixWorld) }; s.pulse(0.4, 30); this.say(''); return; }
     // 0b. a blade (or the arm above it) of the seated Charnley: open or close it. Grab the curved bow to lift or move it.
     const ch = I.byId.charnley;
     if (ch && ch.seated && ch.obj.visible) {
@@ -363,7 +371,9 @@ export class VRControls {
     const it = I.nearest(p, reach);
     if (it) {
       I.pick(it); const off = s.pose.clone().invert().multiply(it.obj.matrixWorld);
-      this.hold[s.i] = { type: 'inst', it, off }; s.pulse(0.5, 30);
+      // the instrument turns into its in-hand position (tip out of the front, or shaft out of the tail) over 0.15 s
+      const goal = holdOffset(it, s);
+      this.hold[s.i] = { type: 'inst', it, off, goal, t: goal ? 0 : 1 }; s.pulse(0.5, 30);
       if (s.ctrlModel) s.ctrlModel.visible = false;
       this.say(''); return;
     }
@@ -430,6 +440,7 @@ export class VRControls {
       const h = this.hold[s.i]; if (!h) continue;
       const body = app.patient.worldToLocal(this.handPoint(s));
       if (h.type === 'inst') {
+        if (h.t < 1) { h.t = Math.min(1, h.t + dt / 0.15); const e = h.t * h.t * (3 - 2 * h.t); h.off = blendMat(h.off, h.goal, h.t >= 1 ? 1 : e); }
         const o = h.it.obj; o.matrix.multiplyMatrices(s.pose, h.off); o.matrix.decompose(o.position, o.quaternion, o.scale); o.updateMatrixWorld(true);
         this.useInstrument(s, h.it, dt);
       } else if (h.type === 'tray') {

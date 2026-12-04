@@ -100,7 +100,7 @@ export class Session {
     return items;
   }
   onEnterVR() { this.app.ui.hideMenu && this.app.ui.hideMenu(); }
-  onExitVR() { this.save(); this.app.ui.toast('You left VR. Your progress is saved; press Enter VR to continue.'); this.app.ui.render(); }
+  onExitVR() { this.save(); this.app.ui.toast('You left VR. Your progress is saved; press Enter VR or Passthrough to continue.'); this.app.ui.render(); }
 
   // ---------- main menu on the page ----------
   showMenu(first) {

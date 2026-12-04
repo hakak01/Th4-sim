@@ -54,13 +54,14 @@ export class VRControls {
     r.xr.addEventListener('sessionend', () => { app.sound && app.sound.stopAll(); for (const p of this.panels) p.visible = false; this.xpanel.visible = false; this.releaseAll(); app.instruments.tray.visible = false; for (const s of this.slots) { s.label.hide(); s.read.hide(); } this.legTag.hide(); app.session && app.session.onExitVR(); });
   }
   get active() { return this.app.renderer.xr.isPresenting || this.sim; }
-  async enter() {
+  // ar = true: passthrough (your real room stays visible around the table), see passthrough.js
+  async enter(ar = false) {
     if (!navigator.xr) return;
     try {
-      const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] });
+      const s = await navigator.xr.requestSession(ar ? 'immersive-ar' : 'immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] });
       this.app.renderer.xr.setReferenceSpaceType('local-floor');
       await this.app.renderer.xr.setSession(s);
-    } catch (e) { this.app.ui.toast('VR could not start here. Open this trainer from your own web address in the Quest browser.'); }
+    } catch (e) { this.app.ui.toast(`${ar ? 'Passthrough' : 'VR'} could not start here. Open this trainer from your own web address in the Quest browser.`); }
   }
   exitVR() { this.app.session && this.app.session.save(); const s = this.app.renderer.xr.getSession(); if (s) s.end(); else this.app.session && this.app.session.onExitVR(); }
   say(t) { this.msg = t; this.refresh(); }
@@ -187,7 +188,8 @@ export class VRControls {
     y = row([['Tray to me', () => app.instruments.trayToUser(this.head())], ['Tools to tray', () => app.instruments.returnAll()], ['Table +', () => this.table(0.03)]], y);
     y = row([['Release pulls', () => this.ask('Let all hand-pulled edges fall back?', () => app.retract.releaseAll(), 'wrist')], [`Steady: ${this.steadyMode}`, () => { this.steadyMode = { off: 'low', low: 'high', high: 'off' }[this.steadyMode]; for (const s of this.slots) s.reset(); this.drawWrist(); }, { on: this.steadyMode !== 'off' }], ['Main menu', () => this.openMenu()]], y);
     y = row([[app.body && app.body.open ? 'Body back' : 'Body out', () => { app.body.toggle(); this.drawWrist(); }, { on: app.body && app.body.open }], [app.inspect && app.inspect.open ? 'Pelvis back' : 'Pelvis out', () => { app.inspect.toggle(); this.drawWrist(); }, { on: app.inspect && app.inspect.open }]], y);
-    y = row([['Restart step', () => this.ask('Restart this step?', () => app.session.restartStep(), 'wrist')], ['Exit VR', () => this.ask('Exit VR? Your progress is saved.', () => this.exitVR(), 'wrist'), { kind: 'danger' }]], y);
+    const pt = app.passthrough, ptBtn = pt && pt.inAR ? [['Passthrough', () => { pt.toggle(); this.drawWrist(); }, { on: pt.on }]] : [];
+    y = row([['Restart step', () => this.ask('Restart this step?', () => app.session.restartStep(), 'wrist')], ['Exit VR', () => this.ask('Exit VR? Your progress is saved.', () => this.exitVR(), 'wrist'), { kind: 'danger' }], ...ptBtn], y);
     const p = app.rig.pose; g.font = `500 26px ${F.mono}`; g.fillStyle = C.fg;
     W.wrap(`Flex ${p.flex.toFixed(0)}°  Add ${p.add.toFixed(0)}°  IR ${p.rot.toFixed(0)}°  Knee ${p.knee.toFixed(0)}°`, 30, y + 30, 740, 30); y += 56;
     const sel = I.selected;

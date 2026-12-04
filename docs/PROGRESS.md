@@ -15,11 +15,18 @@
 - Token-saving setup: CLAUDE.md (file map, rules, session routine), docs/SPEC.md, .claude/settings.json and
   .rgignore keep assets/ out of reads and searches.
 - Both merged into main (PR #2, 2026-12-04).
+- Passthrough mode (js/passthrough.js): "Passthrough" button on the page (shown when the browser can start an
+  `immersive-ar` session) starts a WebXR passthrough session. The floor, theatre lights and dark background are
+  hidden; table, drapes, screen, tray and patient stay. Wrist menu "Passthrough" switches the theatre room back
+  (an opaque dome, because three.js r160 clears to see-through in this kind of session). Normal VR is unchanged.
 
 ## Known limits
 - Knee bends about one fixed axis: around 120° flexion there is a small gap between tibia and condyles.
 - Patella ratio 0.7 x knee angle is an estimate, not from a measured study.
 - Leg and foot bones not yet checked on a Quest 3 headset.
+- Passthrough only tested headless with a faked session; not yet checked on a Quest 3 headset.
+- In passthrough the table stands where it is in VR (in front of where you stood at start); it cannot yet be
+  moved across the room to match a real table, only raised or lowered (Table − / Table +).
 - The automated full-case script is not in the repo; after the leg bones, only a step-by-step smoke test was run.
 
 ## Still estimated ("approx." in the menu)
@@ -31,6 +38,7 @@
 ## Next
 - Get the LATITUD surgical technique / size table from Meril or Maxx Medical.
 - Optional: Zimmer Biomet Taperloc, Exeter (cemented).
+- Check passthrough on Quest 3; optional "place the table here" for passthrough.
 - Check the leg and foot bones in VR; add the full-case test script to the repo (e.g. tools/).
 
 Teaching model only. Not for clinical decisions. Product names belong to their owners (see CREDITS.txt).

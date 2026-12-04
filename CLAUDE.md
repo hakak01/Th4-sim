@@ -1,7 +1,7 @@
 # Posterior THA Trainer
 
 A teaching simulator for a posterior-approach total hip replacement (right hip, patient in the lateral position).
-It runs in a desktop browser (mouse) and on Meta Quest 3 in VR (controllers or hand tracking, WebXR).
+It runs in a desktop browser (mouse) and on Meta Quest 3 in VR or passthrough (controllers or hand tracking, WebXR).
 Plain ES modules, no build step. three.js r160 and three-mesh-bvh come from the jsDelivr CDN (import map in index.html).
 Start: `index.html` → `js/main.js`. Hosted as static files (`netlify.toml`, `_headers`).
 
@@ -27,6 +27,7 @@ Start: `index.html` → `js/main.js`. Hosted as static files (`netlify.toml`, `_
 - `inspect.js` – "Pelvis out" (screw quadrants) and "Body out" (whole model lifted off the bed).
 - `xray.js` – simulated AP pelvis radiograph and the final report.
 - `vr.js` – Quest 3 controls: grabbing, cutting, touching, wrist menu.
+- `passthrough.js` – passthrough (mixed reality) mode: hides the theatre room in an `immersive-ar` session.
 - `xrinput.js` – one hand slot per side (controller or hand tracking), smoothing, haptics.
 - `panels.js` – canvas panels and tags shown in VR.
 - `sound.js` – Web Audio sounds and vibration.

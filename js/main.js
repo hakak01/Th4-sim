@@ -15,6 +15,7 @@ import { Session } from './session.js';
 import { Labels } from './labels.js';
 import { Sound } from './sound.js';
 import { Inspector, BodyView } from './inspect.js';
+import { Passthrough } from './passthrough.js';
 
 const $ = (id) => document.getElementById(id);
 const app = window.app = {};
@@ -87,6 +88,7 @@ async function start() {
   app.picker.extraDiscard = (key, rest) => (key === 'femur' && app.proc.removedFem(rest)) || (key === 'hip' && app.proc.S.reams.length > 0 && app.proc.reamedAt(rest));
   app.sound = new Sound(app);
   app.instruments = new Instruments(app);
+  app.passthrough = new Passthrough(app);
   app.ui = new UI(app);
   app.vr = new VRControls(app);
   app.labels = new Labels(app);

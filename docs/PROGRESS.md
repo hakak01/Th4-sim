@@ -14,6 +14,13 @@
   "See inside", listed in Structures > Bones, touch labels name each foot bone. No leg muscles, vessels or nerves.
 - Token-saving setup: CLAUDE.md (file map, rules, session routine), docs/SPEC.md, .claude/settings.json and
   .rgignore keep assets/ out of reads and searches.
+- Both merged into main (PR #2, 2026-12-04).
+
+## Known limits
+- Knee bends about one fixed axis: around 120° flexion there is a small gap between tibia and condyles.
+- Patella ratio 0.7 x knee angle is an estimate, not from a measured study.
+- Leg and foot bones not yet checked on a Quest 3 headset.
+- The automated full-case script is not in the repo; after the leg bones, only a step-by-step smoke test was run.
 
 ## Still estimated ("approx." in the menu)
 - Stem width and thickness for every brand (shared canal-fit model).
@@ -24,5 +31,6 @@
 ## Next
 - Get the LATITUD surgical technique / size table from Meril or Maxx Medical.
 - Optional: Zimmer Biomet Taperloc, Exeter (cemented).
+- Check the leg and foot bones in VR; add the full-case test script to the repo (e.g. tools/).
 
 Teaching model only. Not for clinical decisions. Product names belong to their owners (see CREDITS.txt).

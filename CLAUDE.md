@@ -53,3 +53,4 @@ Other: `tools/legbones.mjs` (offline, Node) rebuilds the leg and foot bone file.
 ## Session routine
 - Start: read CLAUDE.md, docs/PROGRESS.md and docs/SPEC.md only. Then read what the task needs.
 - End: update docs/PROGRESS.md (and this file if files were added, removed or renamed), then commit them.
+- Git: work on the session branch, open a pull request to `main`. After a merge, restart the branch from `main`.

@@ -263,7 +263,7 @@ export const HAND = {
         if (type === 'neck') { if (lat > -0.001) neckS.push(q); else if (lat < -0.003) gtS.push(q); }
         else if (q.clone().sub(this.LT).dot(this.shaftD) > S.neck.level - 0.01) neckS.push(q);
       }
-      this.sawPass = { type, p: p0, n: n.clone(), u: fwd.clone().sub(n.clone().multiplyScalar(fwd.dot(n))).normalize(), neckS, gtS, cov: new Uint8Array(neckS.length), gcov: 0, last: now, inT: now, seen: now };
+      this.sawPass = { type, p: p0, n: n.clone(), u: fwd.clone().sub(n.clone().multiplyScalar(fwd.dot(n))).normalize(), neckS, gtS, cov: new Uint8Array(neckS.length), gcov: 0, last: now, inT: now };
       this.pulseHeld(it, 0.6, 40);
     }
     const ps = this.sawPass; ps.last = now;
@@ -283,9 +283,7 @@ export const HAND = {
   // keep the held saw in the plane of the cut it has started (femur frame). Returns false if the pass ended because
   // the hand was pulled clearly away (more than 3 cm off the plane or 25° tilted): then the blade comes out of the cut.
   holdSawInKerf(it) {
-    const ps = this.sawPass; const now = performance.now() / 1000;
-    if (ps.seen && now - ps.seen > 0.5) { this.endSawPass(); return false; } // the saw was put down: a new cut starts afresh
-    ps.seen = now; const M = this.instFrameFemur(it);
+    const ps = this.sawPass; const M = this.instFrameFemur(it);
     const o = new THREE.Vector3().setFromMatrixPosition(M);
     const x = new THREE.Vector3(1, 0, 0).transformDirection(M).normalize(), y = new THREE.Vector3(0, 1, 0).transformDirection(M).normalize();
     const off = o.clone().sub(ps.p).dot(ps.n), tilt = Math.acos(Math.min(1, Math.abs(x.dot(ps.n)))) * R2D;

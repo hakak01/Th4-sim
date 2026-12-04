@@ -27,6 +27,12 @@
   the fingers, tail = little-finger side. Charnley, heads and liner keep the angle they were picked up at.
 - Broach and calcar planer lie over the trolley's push handle on the tray; a grab there now takes the instrument
   first (before, it moved the trolley).
+- Leg by hand (VR), js/rig.js solveGrabMulti: one hand on the foot or shin can now bend the knee too (before, the
+  knee was locked). The leg folds rather than straightens: pull the foot back → knee bends; push it toward the
+  head → hip flexes with the knee kept bent; lift it → internal rotation. Straightening is stiffer but still
+  follows the hand. Two hands (knee + foot): a small mismatch between the hands no longer counts as force on
+  the leg (only their shared movement, plus half of the largest gap), so no false "Too much force" errors.
+  Tested headless with simulated hands: bend knee → flex hip → IR dislocates the hip with one hand and with two.
 
 ## Known limits
 - Knee bends about one fixed axis: around 120° flexion there is a small gap between tibia and condyles.
@@ -37,6 +43,7 @@
 - Passthrough only tested headless with a faked session; not yet checked on a Quest 3 headset.
 - In passthrough the table stands where it is in VR (in front of where you stood at start); it cannot yet be
   moved across the room to match a real table, only raised or lowered (Table − / Table +).
+- Leg handling weights (one hand on the foot) tuned headless only; the feel still to be checked on a Quest 3.
 - The automated full-case script is not in the repo; after the leg bones, only a step-by-step smoke test was run.
 
 ## Still estimated ("approx." in the menu)

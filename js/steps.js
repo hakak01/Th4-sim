@@ -6,6 +6,7 @@ import { setCutPath, G } from './mats.js';
 import { LAYER } from './deform.js';
 import { FEM_SHIFT, ACET_SHIFT } from './proc.js';
 import { NAMES } from './scene.js';
+import { SYS, branded, stemSizes, sizeLabel, stemLabel, necks, neckIdx, neckOk, neckName, headDiams, headOffsets, nearestIdx, snapHead, headLabel, headMats, cupRange, instName, sawName, minCupFor } from './systems.js';
 
 const mm = (m) => (m * 1000).toFixed(0);
 const R2D = 180 / Math.PI;
@@ -37,8 +38,8 @@ export function STEPS(P) {
     errors: [['Mark too anterior or too distal', 'The trochanter is broader than its tip: feel its anterior and posterior edges and mark the middle of the tip.'], ['Shaft line drifts off the femur', 'Feel the lateral thigh down toward the knee and follow the bone, not the skin crease.'], ['Pelvis rolled forward or back', 'Check the posts: a forward roll makes a cup placed "by eye" retroverted.']],
     controls: () => [
       { type: 'readout', items: [
-        { label: 'Cup (template)', value: P.plan.cup + ' mm' }, { label: 'Stem (template)', value: 'size ' + P.plan.stem },
-        { label: 'Neck cut (template)', value: mm(P.plan.cutLevel) + ' mm above LT' }, { label: 'Head', value: (P.plan.headLen >= 0 ? '+' : '') + (P.plan.headLen * 1000).toFixed(1) + (P.plan.high ? ', high offset' : ', standard') },
+        { label: 'Cup (template)', value: `${SYS().cup.name} ${P.plan.cup} mm` }, { label: 'Stem (template)', value: stemLabel(P.plan.stem) },
+        { label: 'Neck cut (template)', value: mm(P.plan.cutLevel) + ' mm above LT' }, { label: 'Head and neck', value: `${P.plan.headD} mm ${headLabel(P.plan.headLen)}, ${neckName(P.plan.high)}` },
         { label: 'Native anteversion', value: P.L.anteversion_deg.toFixed(0) + '°' }, { label: 'Neck-shaft angle', value: P.L.nsa_deg.toFixed(0) + '°' }] },
       { type: 'slider', id: 'tgI', label: 'Target cup inclination', min: 30, max: 50, step: 1, unit: '°', get: () => S.targets.incl, set: (v) => { S.targets.incl = v; } },
       { type: 'slider', id: 'tgA', label: 'Target cup anteversion', min: 5, max: 30, step: 1, unit: '°', get: () => S.targets.antev, set: (v) => { S.targets.antev = v; } },
@@ -210,7 +211,7 @@ export function STEPS(P) {
   steps.push({
     id: 'neck', title: 'Femoral neck osteotomy', eyebrow: 'Femur', view: FEM_VIEW(0.36),
     text: () => `Mark the cut with the neck guide: ${mm(S.targets.neckLevel)} mm above the lesser trochanter (your target; template ${mm(P.plan.cutLevel)} mm), running up to the saddle where the neck meets the greater trochanter – about ${P.plan.cutAngle}° to the shaft for this femur. Protect the soft tissues with retractors, cut in one plane, then cut down the medial wall of the trochanter without notching it.`,
-    instruments: ['Neck cut guide', 'Oscillating saw', 'Hohmann retractors'],
+    instruments: ['Neck cut guide', sawName('Oscillating saw'), 'Hohmann retractors'],
     hand: 'Hold the neck guide flat on the back of the neck, its edge on your cut line, and pull the trigger (hand tracking: hold it still for a second) to mark the line. Put a Hohmann behind the neck. Take the saw: the trigger runs it (hand tracking: it runs when the blade touches bone). Cut along the line in one plane until the neck is through.',
     how: 'Set the level and angle, check the blade position on the neck, then cut.',
     errors: [['Cut too high', 'Calcar left above the stem shoulder impinges, or a collared stem sits proud and lengthens the leg: recut lower.'], ['Cut too low', 'You lose calcar support: a longer neck or a calcar-replacing stem may be needed.'], ['Saw into the greater trochanter', 'Stop at the saddle; finish the lateral part with the vertical cut.'], ['Cut tilted front-to-back', 'Keep the saw perpendicular to the neck in both planes.'], ['Incomplete cut', 'Do not lever the head off: complete the cut, or the calcar can crack.']],
@@ -305,7 +306,7 @@ export function STEPS(P) {
   steps.push({
     id: 'ream', title: 'Ream the acetabulum', eyebrow: 'Acetabulum', view: () => ({ ...ACET_VIEW(), dist: 0.3 }),
     text: () => `Start with a reamer about 4–6 mm smaller than the head and medialise toward the floor of the fossa, then ream up 2 mm at a time in the final cup orientation (target ${S.targets.incl}° inclination, ${S.targets.antev}° anteversion). Stop at bleeding subchondral bone with intact anterior and posterior walls. Template: ${P.plan.cup} mm.`,
-    instruments: ['Acetabular reamers (40–66 mm)', 'Power driver'],
+    instruments: [`${instName('reamer', 'Acetabular reamers')} (${cupRange()[0]}–${cupRange()[1]} mm)`, branded() ? 'Reamer driver (Stryker System 8)' : 'Power driver'],
     hand: 'Hold the reamer handle, put the dome in the acetabulum and pull the trigger (hand tracking: it runs while it touches bone). Push toward the floor first, then ream in your cup direction. The panel button asks the nurse for the next size.',
     how: 'Choose the reamer size, depth and orientation, then ream. Each ream removes bone you cannot put back.',
     errors: [['Medial wall breached', 'Stop medialising: the cup can migrate into the pelvis; graft the defect and use screws.'], ['Eccentric (superior or posterior) reaming', 'You thin one wall: re-centre the reamer on the floor and the transverse ligament.'], ['Anterior or posterior wall reamed away', 'Rim support is lost: accept a smaller cup or add screws; avoid more reaming that way.'], ['Jumping sizes', 'Go up 2 mm at a time so you can see where bone is being removed.']],
@@ -333,14 +334,14 @@ export function STEPS(P) {
   steps.push({
     id: 'cup', title: 'Insert the cup', eyebrow: 'Acetabulum', view: () => ({ ...ACET_VIEW(), dist: 0.32 }),
     text: () => `Impact a press-fit cup 1–2 mm larger than the last reamer. Aim for ${S.targets.incl} ± ${S.targets.tol}° inclination and ${S.targets.antev} ± ${S.targets.tol}° anteversion relative to the pelvis, checking against the transverse ligament and the rim, not only the table. The ±10° range is Lewinnek's "safe zone" (JBJS Am 1978) – a guide, not a guarantee. Screws, if needed, go in the posterior quadrants only (Wasielewski quadrants, JBJS Am 1990).`,
-    instruments: ['Cup introducer with alignment guide', 'Mallet', 'Screwdriver with screw'],
+    instruments: [`${instName('introducer', 'Cup introducer')} with alignment guide`, ...(branded() ? [`${SYS().cup.name} shell (${cupRange()[0]}–${cupRange()[1]} mm)`] : []), 'Mallet', 'Screwdriver with screw'],
     hand: 'Pick up the introducer and seat the cup in the reamed bed; line up the guide bar. Strike the end of the introducer with the mallet in your other hand (controllers: or press B / Y). For a screw, pick up the screwdriver: the quadrants appear in the cup, green safe and red unsafe.',
     how: 'Set the targets, size and orientation, then impact. Add screws with the buttons.',
     errors: [['Inclination too high', 'Edge loading, wear and less cover: close the cup down, using the alignment guide and the transverse ligament as checks.'], ['Anteversion too low', 'After a posterior approach this invites posterior dislocation: open the cup more anteriorly, parallel to the transverse ligament.'], ['Cup proud (oversized)', 'More than 2 mm over the reamer risks a rim fracture and poor seating.'], ['Anterior screw', 'The external iliac and obturator vessels lie there: use the posterosuperior quadrant.']],
     controls: () => [
       { type: 'slider', id: 'tI', label: 'Target inclination', min: 30, max: 50, step: 1, unit: '°', get: () => S.targets.incl, set: (v) => { S.targets.incl = v; } },
       { type: 'slider', id: 'tA', label: 'Target anteversion', min: 5, max: 30, step: 1, unit: '°', get: () => S.targets.antev, set: (v) => { S.targets.antev = v; } },
-      { type: 'slider', id: 'cs', label: 'Cup size', min: 40, max: 68, step: 2, unit: 'mm', get: () => S.cup.size, set: (v) => { if (S.cup.done) return; S.cup.size = v; P.placeCup(); app.instruments.rebuild('introducer'); } },
+      { type: 'slider', id: 'cs', label: 'Cup size', min: cupRange()[0], max: cupRange()[1], step: 2, unit: 'mm', get: () => S.cup.size, set: (v) => { if (S.cup.done) return; S.cup.size = v; P.placeCup(); app.instruments.rebuild('introducer'); } },
       { type: 'slider', id: 'ci', label: 'Inclination', min: 20, max: 70, step: 1, unit: '°', get: () => S.cup.incl, set: (v) => { if (S.cup.done) return; S.cup.incl = v; P.placeCup(); } },
       { type: 'slider', id: 'ca', label: 'Anteversion', min: -10, max: 40, step: 1, unit: '°', get: () => S.cup.antev, set: (v) => { if (S.cup.done) return; S.cup.antev = v; P.placeCup(); } },
       { type: 'buttons', items: [{ label: 'Impact cup', primary: !S.cup.done, hidden: S.cup.done, onClick: () => { P.impactCup(); app.instruments.rebuild('introducer'); } },
@@ -369,7 +370,7 @@ export function STEPS(P) {
   steps.push({
     id: 'liner', title: 'Insert the liner', eyebrow: 'Acetabulum', view: () => ({ ...ACET_VIEW(), dist: 0.32 }),
     text: 'Wash and dry the inside of the shell, check that no soft tissue or screw head stands proud, then seat the liner square to the rim and impact it so that it locks.',
-    instruments: ['Liner', 'Mallet and liner impactor'],
+    instruments: [branded() ? SYS().cup.liner : 'Liner', 'Mallet and liner impactor'],
     hand: 'Place the liner in the shell, square to the rim, and strike it with the mallet (controllers: or press B / Y).',
     how: 'Press "Seat liner".',
     errors: [['Liner tilted in the shell', 'It does not lock and can dissociate: take it out and seat it square.'], ['Soft tissue or a screw head under the liner', 'Clear the shell and countersink screws before impacting.']],
@@ -437,24 +438,24 @@ export function STEPS(P) {
   // 17 ---------------------------------------------------------------
   steps.push({
     id: 'broach', title: 'Broach the femur', eyebrow: 'Femur', view: FEM_VIEW(0.4),
-    text: () => `Broach up in sizes until the broach is axially and rotationally stable at the level of the neck cut. Keep it lateral (no varus) and set version against the tibia: target ${S.targets.version}° anteversion. Template: size ${P.plan.stem}.`,
-    instruments: ['Broaches on handle', 'Mallet'],
+    text: () => `Broach up in sizes until the broach is axially and rotationally stable at the level of the neck cut. Keep it lateral (no varus) and set version against the tibia: target ${S.targets.version}° anteversion. Template: ${stemLabel(P.plan.stem)}.`,
+    instruments: [branded() ? `${SYS().stem.name} broaches on handle (sizes ${SYS().stem.sizes[0]}–${SYS().stem.sizes[SYS().stem.sizes.length - 1]})` : 'Broaches on handle', 'Mallet'],
     hand: 'Put the broach into the canal, turn it to your version using the vertical tibia, and strike the handle with the mallet. Each blow drives it in until it grips. Ask for the next size on the panel and repeat. Stop when it no longer advances at the level of the cut.',
     how: 'Choose size, version, varus/valgus and entry point, then mallet the broach in. Go up a size until it grips at the level of the cut.',
     errors: [['Varus broach', 'From a medial entry: go back and lateralise with the box chisel.'], ['Version off target', 'Use the tibia as your reference; low version adds to posterior instability.'], ['Broach stops proud', 'The canal is tight for this size: forcing it cracks the calcar. Check alignment or go down a size.'], ['Undersized broach', 'It sinks below the cut and rotates: go up a size.']],
     controls: () => [
       { type: 'slider', id: 'tV', label: 'Target anteversion', min: 5, max: 25, step: 1, unit: '°', get: () => S.targets.version, set: (v) => { S.targets.version = v; } },
-      { type: 'slider', id: 'bs', label: 'Broach size', min: 1, max: 12, step: 1, unit: '', get: () => S.broach.size, set: (v) => { S.broach.size = v; S.bh = null; app.instruments.rebuild('broach'); if (!(app.vr && app.vr.active)) P.placeBroach(false); } },
+      { type: 'slider', id: 'bs', label: 'Broach size', min: 1, max: stemSizes(), step: 1, unit: '', fmt: (v) => sizeLabel(v), get: () => S.broach.size, set: (v) => { S.broach.size = v; S.bh = null; app.instruments.rebuild('broach'); if (!(app.vr && app.vr.active)) P.placeBroach(false); } },
       { type: 'slider', id: 'bv', label: 'Anteversion', min: -10, max: 35, step: 1, unit: '°', get: () => S.broach.version, set: (v) => { S.broach.useHand = false; S.broach.version = v; P.placeBroach(false); } },
       { type: 'slider', id: 'bvv', label: 'Varus (+) / valgus', min: -6, max: 8, step: 1, unit: '°', get: () => S.broach.varus, set: (v) => { S.broach.useHand = false; S.broach.varus = v; P.placeBroach(false); } },
       { type: 'slider', id: 'bl', label: 'Entry: medial / lateral', min: -5, max: 5, step: 1, unit: 'mm', get: () => S.broach.lat * 1000, set: (v) => { S.broach.useHand = false; S.broach.lat = v / 1000; P.placeBroach(false); } },
-      { type: 'buttons', items: [{ label: 'Mallet broach in', primary: true, onClick: () => { S.broach.useHand = false; P.placeBroach(true); } }, { label: 'Next size +1', onClick: () => { S.broach.size = Math.min(12, S.broach.size + 1); S.bh = null; app.instruments.rebuild('broach'); app.ui.render(); } }] },
+      { type: 'buttons', items: [{ label: 'Mallet broach in', primary: true, onClick: () => { S.broach.useHand = false; P.placeBroach(true); } }, { label: 'Next size +1', onClick: () => { S.broach.size = Math.min(stemSizes(), S.broach.size + 1); S.bh = null; app.instruments.rebuild('broach'); app.ui.render(); } }] },
     ],
     enter: () => { if (!P.restoring && !inFemPos()) P.animatePose({ flex: 85, add: 10, rot: 88, knee: 90, shift: FEM_SHIFT.clone() }, 0.8); if (!(app.vr && app.vr.active)) P.placeBroach(!!S.broach.done); },
     onTool: (it, d) => { if (it.id === 'broach') P.broachFrame(it, d); },
     onStrike: (it, sp) => { if (it.id === 'broach') return P.broachStrike(it, sp); app.ui.toast('Strike the broach handle.'); return { miss: true }; },
     toolLines: (it) => {
-      if (it.id !== 'broach') return null; const out = [`Size ${S.broach.size}${S.bh && S.bh.engaged ? ' · in the canal' : ''}`];
+      if (it.id !== 'broach') return null; const out = [`${stemLabel(S.broach.size)}${S.bh && S.bh.engaged ? ' · in the canal' : ''}`];
       if (S.broach.done && S.broach.toCut != null) out.push(`Shoulder ${S.broach.toCut >= 0 ? mm(S.broach.toCut) + ' mm above' : mm(-S.broach.toCut) + ' mm below'} the cut · ${mm(S.broach.belowGT || 0)} mm below the GT tip`);
       return out;
     },
@@ -466,7 +467,7 @@ export function STEPS(P) {
   steps.push({
     id: 'calcar', title: 'Plane the calcar (optional)', eyebrow: 'Femur', view: FEM_VIEW(0.36),
     text: 'If the calcar stands proud of the broach face, plane it flush with the calcar planer on the broach. Skip this step if it is already flush.',
-    instruments: ['Calcar planer'],
+    instruments: [instName('planer', 'Calcar planer')],
     hand: 'Touch the planer to the top of the broach; the trigger runs it (hand tracking: it runs on contact).',
     how: 'Press "Plane the calcar", or go to the next step.',
     errors: [['Planing without a seated broach', 'The planer has nothing to guide it: seat the broach first.'], ['Planing below the broach', 'You lower the stem seat and shorten the leg.']],
@@ -483,14 +484,15 @@ export function STEPS(P) {
   steps.push({
     id: 'trial', title: 'Trial reduction and stability', eyebrow: 'Testing', view: { zone: 'acet', dir: [-0.8, 0.45, -0.3], ab: [0.05, 0.04, 0.03], cam: 'acet', dist: 0.48 },
     text: 'Put a trial head on the broach trunnion and reduce: traction, lift the head over the posterior rim, then bring the leg out of internal rotation. Check leg length and offset, then test stability: posteriorly at 90° flexion with adduction and internal rotation, anteriorly in extension with external rotation, the shuck test (pull along the femur) and leg length against the other side. Look for impingement before dislocation. If it will not reduce, "How to fix" gives the reason with numbers and "Fix it here" takes you to the step to correct.',
-    instruments: ['Trial heads', 'Broach as trial stem'],
+    instruments: [branded() ? `${SYS().heads.name} trial heads and trial necks` : 'Trial heads', 'Broach as trial stem'],
     hand: 'Let go of the trial head on the trunnion. Choose neck offset and head length on the panel. Reduce by hand: grab the knee and foot, pull along the leg (traction), then bring it down out of internal rotation into extension – the head drops in with a clunk. Then move the leg yourself to test stability, or use the test buttons.',
     how: 'Choose neck offset and head length, put the trial head on, reduce, then run the tests.',
     errors: [['Leg too long', 'Choose a shorter head or cut the neck lower; lengthening over 10 mm stretches the sciatic nerve.'], ['Posterior instability', 'Check cup and stem anteversion, offset, and remove posterior osteophytes; consider a larger head.'], ['Impingement before dislocation', 'Remove the bone or osteophyte that impinges, or correct component position.']],
     controls: () => [
-      { type: 'choice', id: 'off', label: 'Neck offset', options: ['Standard', 'High'], get: () => S.trial.high ? 1 : 0, set: (i) => { S.trial.high = i === 1; P.reduceTrial(false); } },
-      { type: 'choice', id: 'hl', label: 'Head length', options: ['−3.5', '0', '+3.5', '+7'], get: () => [-0.0035, 0, 0.0035, 0.007].indexOf(S.trial.headLen), set: (i) => { S.trial.headLen = [-0.0035, 0, 0.0035, 0.007][i]; P.reduceTrial(false); } },
-      { type: 'choice', id: 'hd', label: 'Head diameter', options: ['28', '32', '36'], get: () => [28, 32, 36].indexOf(S.trial.headD), set: (i) => { S.trial.headD = [28, 32, 36][i]; app.instruments.rebuild('trialhead'); app.instruments.rebuild('headfinal'); P.reduceTrial(false); } },
+      { type: 'choice', id: 'off', label: 'Neck', options: necks().map(n => n.short || n.name), get: () => neckIdx(S.trial.high), set: (i) => { if (!neckOk(i, S.broach.size)) { app.ui.toast(`${necks()[i].name} is not made in ${stemLabel(S.broach.size)}.`); return; } S.trial.high = i; P.reduceTrial(false); } },
+      { type: 'choice', id: 'hl', label: 'Head length', options: headOffsets(S.trial.headD).map(headLabel), get: () => nearestIdx(headOffsets(S.trial.headD), S.trial.headLen), set: (i) => { S.trial.headLen = headOffsets(S.trial.headD)[i]; P.reduceTrial(false); } },
+      { type: 'choice', id: 'hd', label: 'Head diameter', options: headDiams().map(String), get: () => headDiams().indexOf(S.trial.headD), set: (i) => { const d = headDiams()[i]; if (S.cup.size < minCupFor(d)) { app.ui.toast(`A ${d} mm head needs a ${SYS().cup.name} shell of ${minCupFor(d)} mm or more.`); return; } S.trial.headD = d; S.trial.headLen = snapHead(d, S.trial.headLen); app.instruments.rebuild('trialhead'); app.instruments.rebuild('headfinal'); P.reduceTrial(false); } },
+      ...(headMats().length > 1 ? [{ type: 'choice', id: 'hm', label: 'Final head', options: headMats().map(m => m.short || m.name), get: () => S.trial.headMat | 0, set: (i) => { S.trial.headMat = i; app.instruments.rebuild('headfinal'); if (S.fin.head) P.showFinalStem(); } }] : []),
       { type: 'buttons', items: [
         { label: 'Put trial head on', hidden: S.trial.onTrunnion, onClick: () => { S.trial.onTrunnion = true; P.reduceTrial(false); P.syncUsedInstruments(); } },
         { label: 'Reduce', primary: !S.trial.reduced, hidden: S.trial.reduced, onClick: () => P.reduceTrial(true) },
@@ -513,7 +515,7 @@ export function STEPS(P) {
   steps.push({
     id: 'final', title: 'Final implants', eyebrow: 'Implants', view: () => S.fin.reduced ? { zone: 'acet', dir: [-0.8, 0.45, -0.3], ab: [0.05, 0.04, 0.03], cam: 'acet', dist: 0.48 } : FEM_VIEW(0.4),
     text: 'Dislocate, remove the trial head and broach, and insert the final stem in the same position and version. Clean and dry the trunnion, impact the final head, reduce and repeat the stability tests.',
-    instruments: ['Final stem and stem impactor', 'Final head', 'Mallet'],
+    instruments: [branded() ? `${SYS().stem.name} stem and stem impactor` : 'Final stem and stem impactor', branded() ? `${SYS().heads.name} head` : 'Final head', 'Mallet'],
     hand: 'Pick up the final stem, put it into the broached canal and strike it home with the mallet. Let go of the head on the trunnion and strike it once. Then reduce by hand and test the stability again.',
     how: 'Use the buttons in order: insert the stem, impact the head, reduce.',
     errors: [['Stem in a different version from the broach', 'It cannot follow the broached track: it fractures the calcar or sits proud.'], ['Head not impacted', 'A loose taper corrodes and can dissociate: give one firm blow.'], ['Debris on the trunnion', 'Clean and dry it before the head goes on.']],

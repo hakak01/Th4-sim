@@ -9,6 +9,7 @@
 //    correct it, then brings you straight back to where you were (usually trial reduction). Nothing else is undone.
 import * as THREE from 'three';
 import { stemSize, stemMesh, headCentreStem, cupMesh } from './implants.js';
+import { stemSizes, sizeLabel, stemLabel, necks, neckOk, neckName, neckIdx, headOffsets, nearestIdx, headLabel, SYS } from './systems.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 const mm = (m) => (m * 1000).toFixed(0);
@@ -57,7 +58,8 @@ export const FIX = {
   // the best trial neck and head for the implants you have now: leg length and offset closest to before surgery
   bestTrial() {
     const S = this.S; if (!S.broach.M || !S.broach.sz) return null; let best = null;
-    for (const high of [false, true]) for (const hl of [-0.0035, 0, 0.0035, 0.007]) {
+    for (let high = 0; high < necks().length; high++) for (const hl of headOffsets(S.trial.headD)) {
+      if (!neckOk(high, S.broach.sz.k)) continue;
       const r = this.reconstruction(S.broach.M, S.broach.sz, high, hl, this.cupC); const cost = Math.abs(r.lld) + 0.6 * Math.abs(r.offset);
       if (!best || cost < best.cost) best = { high, hl, r, cost };
     }
@@ -108,7 +110,7 @@ export const FIX = {
     if (id === 'ream') { const last = S.reams[S.reams.length - 1]; out.push(`Target: ${T.incl}° inclination, ${T.antev}° anteversion, down to the floor of the fossa.${last ? ` Yours: ${last.incl}° (${sgn(last.incl - T.incl)}°), ${last.antev}° (${sgn(last.antev - T.antev)}°).` : ''}`); }
     if (id === 'cup') out.push(`Target: ${T.incl}° ± ${T.tol}° inclination, ${T.antev}° ± ${T.tol}° anteversion.${S.cup.done ? ` Yours: ${S.cup.incl}° (${sgn(S.cup.incl - T.incl)}°), ${S.cup.antev}° (${sgn(S.cup.antev - T.antev)}°).` : ''} Centre ${mm(this.plan.cupC.clone().sub(this.A).x)} mm medial of the native centre.`);
     if (id === 'box' && S.box.pred) { const p = S.box.pred; out.push(`Target: entry at the piriformis fossa, in line with the canal. Yours: ${Math.abs(p.vv).toFixed(0)}° ${p.vv > 0 ? 'varus' : 'valgus'}, entry ${Math.abs(p.medOff).toFixed(0)} mm ${p.medOff > 0 ? 'medial' : 'lateral'}; stem would be leg ${sgn(p.lld)} mm, offset ${sgn(p.off)} mm.`); }
-    if (['broach', 'final'].includes(id)) { const B = S.broach; out.push(`Target: size ${this.plan.stem}, ${T.version}° anteversion, neutral varus/valgus, shoulder level with the cut.${B.done ? ` Yours: size ${B.size}, ${B.version}°, ${B.varus ? Math.abs(B.varus) + '° ' + (B.varus > 0 ? 'varus' : 'valgus') : 'neutral'}, shoulder ${sgn((B.toCut || 0) * 1000)} mm from the cut.` : ''}`); }
+    if (['broach', 'final'].includes(id)) { const B = S.broach; out.push(`Target: ${stemLabel(this.plan.stem)}, ${T.version}° anteversion, neutral varus/valgus, shoulder level with the cut.${B.done ? ` Yours: size ${sizeLabel(B.size)}, ${B.version}°, ${B.varus ? Math.abs(B.varus) + '° ' + (B.varus > 0 ? 'varus' : 'valgus') : 'neutral'}, shoulder ${sgn((B.toCut || 0) * 1000)} mm from the cut.` : ''}`); }
     const p = this.app.rig.pose;
     if (id === 'disloc') out.push(`Target: flexion over 50°, some adduction, internal rotation over 40°, gently. Yours: flexion ${p.flex.toFixed(0)}°, adduction ${p.add.toFixed(0)}°, internal rotation ${p.rot.toFixed(0)}°.`);
     if (id === 'head') out.push('Target: corkscrew in the centre of the cut face, along the neck axis, about 30 mm deep (green line).');
@@ -116,7 +118,7 @@ export const FIX = {
     if (id === 'liner') out.push('Target: liner square in the shell, its rim flush all round, then one firm blow.');
     if (id === 'fempos') out.push(`Target: flexion 60–110°, internal rotation over 70°, slight adduction, tibia vertical. Yours: flexion ${p.flex.toFixed(0)}°, internal rotation ${p.rot.toFixed(0)}°, adduction ${p.add.toFixed(0)}°.`);
     if (id === 'close') out.push('Order: repair the capsule and short rotators to the trochanter, then the fascia, the fat and the skin – deep to superficial.');
-    if (id === 'trial') { const b = this.bestTrial(); if (b) out.push(`Best trial for these implants: ${b.high ? 'high' : 'standard'} offset neck, head ${sgn(b.hl * 1000, 1)} mm → leg ${sgn(b.r.lld * 1000)} mm, offset ${sgn(b.r.offset * 1000)} mm. Yours: ${S.trial.high ? 'high' : 'standard'}, ${sgn(S.trial.headLen * 1000, 1)} mm.`); }
+    if (id === 'trial') { const b = this.bestTrial(); if (b) out.push(`Best trial for these implants: ${neckName(b.high)} neck, head ${headLabel(b.hl)} mm → leg ${sgn(b.r.lld * 1000)} mm, offset ${sgn(b.r.offset * 1000)} mm. Yours: ${neckName(S.trial.high)}, ${headLabel(S.trial.headLen)} mm.`); }
     return out;
   },
   // "Show me the correction": the ghost blinks in and out three times
@@ -148,8 +150,8 @@ export const FIX = {
     if (id === 'broach' && S.broach.done) {
       const B = S.broach;
       if (S.bh && S.bh.cracked) P({ key: 'crack', l: 'bad', irreversible: true, what: 'Calcar crack from striking an oversized broach.', why: 'The crack can run down the shaft and the stem subsides.', how: 'Stop striking. Expose the crack, put a cerclage wire below it, then seat the stem.', tool: 'Cerclage wire', salvage: ['Cerclage wire around the calcar before the final stem', 'Consider one size smaller with the wire in place'] });
-      if (B.toCut > 0.004) P({ key: 'proud', l: 'warn', what: `Broach size ${B.size} stops ${mm(B.toCut)} mm proud of the neck cut.`, why: `It is too big for this canal${Math.abs(B.varus) > 2 ? ` or off-axis (${Math.abs(B.varus)}° ${B.varus > 0 ? 'varus' : 'valgus'})` : ''}: the leg will be long and the calcar may crack.`, how: 'Go down one size, or correct the alignment, and broach again.', tool: 'Broaches and mallet', fix: { steps: ['broach'], prep: () => this.reBroach(-1) } });
-      if (B.toCut < -0.008) P({ key: 'sunk', l: 'warn', what: `Broach size ${B.size} sits ${mm(-B.toCut)} mm below the cut.`, why: 'Probably undersized: poor proximal fit, subsidence and a short leg.', how: 'Go up one size and broach again.', tool: 'Broaches and mallet', fix: { steps: ['broach'], prep: () => this.reBroach(+1) } });
+      if (B.toCut > 0.004) P({ key: 'proud', l: 'warn', what: `Broach size ${sizeLabel(B.size)} stops ${mm(B.toCut)} mm proud of the neck cut.`, why: `It is too big for this canal${Math.abs(B.varus) > 2 ? ` or off-axis (${Math.abs(B.varus)}° ${B.varus > 0 ? 'varus' : 'valgus'})` : ''}: the leg will be long and the calcar may crack.`, how: 'Go down one size, or correct the alignment, and broach again.', tool: 'Broaches and mallet', fix: { steps: ['broach'], prep: () => this.reBroach(-1) } });
+      if (B.toCut < -0.008) P({ key: 'sunk', l: 'warn', what: `Broach size ${sizeLabel(B.size)} sits ${mm(-B.toCut)} mm below the cut.`, why: 'Probably undersized: poor proximal fit, subsidence and a short leg.', how: 'Go up one size and broach again.', tool: 'Broaches and mallet', fix: { steps: ['broach'], prep: () => this.reBroach(+1) } });
     }
     if (id === 'trial') out.push(...this.trialProblems());
     // any other error recorded in this step: undo by redoing the step
@@ -170,8 +172,8 @@ export const FIX = {
   reductionReport(N) {
     const S = this.S, lines = [];
     lines.push(`Neck cut: ${N.cut.toFixed(0)} mm above the lesser trochanter (target ${N.cutT.toFixed(0)} mm, ${sgn(N.cut - N.cutT)} mm).`);
-    lines.push(`Stem (broach): size ${S.broach.size} (template ${this.plan.stem}), shoulder ${N.sh.toFixed(0)} mm above the lesser trochanter, ${sgn(N.toCut)} mm from the cut; ${S.broach.varus ? Math.abs(S.broach.varus) + '° ' + (S.broach.varus > 0 ? 'varus' : 'valgus') : 'neutral'}, ${S.broach.version}° anteversion.`);
-    lines.push(`Trial: ${S.trial.high ? 'high-offset' : 'standard'} neck, head ${sgn(S.trial.headLen * 1000, 1)} mm, ${S.trial.headD} mm diameter.`);
+    lines.push(`Stem (broach): ${stemLabel(S.broach.size)} (template ${sizeLabel(this.plan.stem)}), shoulder ${N.sh.toFixed(0)} mm above the lesser trochanter, ${sgn(N.toCut)} mm from the cut; ${S.broach.varus ? Math.abs(S.broach.varus) + '° ' + (S.broach.varus > 0 ? 'varus' : 'valgus') : 'neutral'}, ${S.broach.version}° anteversion.`);
+    lines.push(`Trial: ${neckName(S.trial.high)} neck, ${SYS().heads.name} head ${headLabel(S.trial.headLen)} mm, ${S.trial.headD} mm diameter.`);
     lines.push(`Leg length ${sgn(N.L)} mm and offset ${sgn(N.O)} mm compared with before surgery.`);
     lines.push(`Cup: centre ${Math.abs(N.cupSup).toFixed(0)} mm ${N.cupSup >= 0 ? 'above' : 'below'} and ${Math.abs(N.cupMed).toFixed(0)} mm ${N.cupMed >= 0 ? 'medial to' : 'lateral to'} the native centre; ${S.cup.incl}° inclination, ${S.cup.antev}° anteversion.`);
     const soft = []; if (!S.released.piri) soft.push('piriformis still attached'); if (!(S.released.oint || S.released.sgem)) soft.push('conjoint tendon still attached'); if (S.capsule && this.pathLen(S.capsule) < 0.025) soft.push('short capsulotomy'); if (!S.acet.labrumOut && !S.aexposed) soft.push('labrum and rim osteophytes not excised');
@@ -186,14 +188,14 @@ export const FIX = {
     const stemHigh = N.sh - N.shI;
     if (failed || tight || N.L > 8) {
       if (stemHigh > 4 && N.cut - N.cutT > 4) out.push({ key: 'cuthigh', l: 'bad', what: `Neck cut ${N.cut.toFixed(0)} mm above the lesser trochanter (${(N.cut - N.cutT).toFixed(0)} mm too high) and the stem sized up to reach it: it sits ${stemHigh.toFixed(0)} mm higher than planned.`, why: `The leg is ${N.L.toFixed(0)} mm long and the hip too tight to reduce safely.`, how: `Re-cut the neck lower (to about ${N.cutT.toFixed(0)} mm), then broach again with size ${this.plan.stem}.`, tool: 'Saw, then broaches', fix: { steps: ['neck', 'broach'], prep: () => this.prepRecut() }, undoStep: 'neck' });
-      else if (stemHigh > 4 || N.toCut > 4) out.push({ key: 'stemhigh', l: 'bad', what: `The broach (size ${S.broach.size}) sits ${Math.max(stemHigh, N.toCut).toFixed(0)} mm higher than planned${Math.abs(S.broach.varus) > 2 ? `, ${Math.abs(S.broach.varus)}° ${S.broach.varus > 0 ? 'varus' : 'valgus'}` : ''}.`, why: `Leg ${sgn(N.L)} mm: too tight to reduce safely.`, how: Math.abs(S.broach.varus) > 3 ? 'Re-broach in line with the canal (redo the box cut if it was in varus).' : 'Re-broach one size smaller so it seats lower.', tool: 'Broaches and mallet', fix: { steps: ['broach'], prep: () => this.reBroach(Math.abs(S.broach.varus) > 3 ? 0 : -1) }, undoStep: Math.abs(S.broach.varus) > 3 ? 'box' : 'broach' });
-      if (S.trial.headLen > 0 || S.trial.high) out.push({ key: 'headlong', l: 'warn', what: `Trial ${S.trial.high ? 'high-offset neck' : 'neck'} with a ${sgn(S.trial.headLen * 1000, 1)} mm head adds length.`, why: 'Every +3.5 mm of head adds about 3 mm of length and offset.', how: 'Choose a shorter head (0 or −3.5) here.', tool: 'Trial heads', here: true, noUndo: true, apply: () => { S.trial.headLen = Math.max(-0.0035, S.trial.headLen - 0.0035); this.reduceTrial(false); } });
+      else if (stemHigh > 4 || N.toCut > 4) out.push({ key: 'stemhigh', l: 'bad', what: `The broach (size ${sizeLabel(S.broach.size)}) sits ${Math.max(stemHigh, N.toCut).toFixed(0)} mm higher than planned${Math.abs(S.broach.varus) > 2 ? `, ${Math.abs(S.broach.varus)}° ${S.broach.varus > 0 ? 'varus' : 'valgus'}` : ''}.`, why: `Leg ${sgn(N.L)} mm: too tight to reduce safely.`, how: Math.abs(S.broach.varus) > 3 ? 'Re-broach in line with the canal (redo the box cut if it was in varus).' : 'Re-broach one size smaller so it seats lower.', tool: 'Broaches and mallet', fix: { steps: ['broach'], prep: () => this.reBroach(Math.abs(S.broach.varus) > 3 ? 0 : -1) }, undoStep: Math.abs(S.broach.varus) > 3 ? 'box' : 'broach' });
+      { const ho = headOffsets(S.trial.headD), hi = nearestIdx(ho, S.trial.headLen); if (hi > 0 || neckIdx(S.trial.high) !== 0) out.push({ key: 'headlong', l: 'warn', what: `Trial ${neckName(S.trial.high)} neck with a ${headLabel(S.trial.headLen)} mm head adds length.`, why: 'Each longer head (about 3.5–5 mm more neck) adds about 3 mm of leg length and offset.', how: hi > 0 ? `Choose a shorter head (${ho.slice(0, hi).map(headLabel).join(' or ')}) here.` : `Choose the ${neckName(0)} neck here.`, tool: 'Trial heads', here: true, noUndo: true, apply: () => { if (hi > 0) S.trial.headLen = ho[hi - 1]; else S.trial.high = 0; this.reduceTrial(false); } }); }
       if (N.cupSup < -4) out.push({ key: 'cuplow', l: 'warn', what: `Cup centre ${(-N.cupSup).toFixed(0)} mm below the native centre.`, why: 'A low cup lengthens the leg.', how: 'Re-position the cup at the level of the native centre (teardrop and transverse ligament).', tool: 'Cup introducer', fix: { steps: ['cup', 'liner'], prep: () => this.reviseCup() }, undoStep: 'cup' });
       if (!S.trial.softRel) out.push({ key: 'soft', l: 'info', what: 'Tight posterior soft tissues.', why: 'A tight gluteus maximus tendon or remaining capsule adds tension; releasing it gains a few millimetres, not centimetres.', how: 'Release the gluteus maximus tendon insertion partly and the rest of the posterior capsule (here).', tool: 'Diathermy', here: true, noUndo: true, apply: () => { S.trial.softRel = 3; this.note('trial', 'info', 'Gluteus maximus tendon partly released and the posterior capsule freed: about 3 mm less tension.'); this.app.session && this.app.session.log('fix', 'Partial release of the gluteus maximus tendon and posterior capsule at trial reduction'); } });
     }
     if (loose || (S.trial.reduced && N.O < -5)) {
-      if (N.cut - N.cutT < -4) out.push({ key: 'cutlow', l: 'bad', irreversible: true, what: `Neck cut ${N.cut.toFixed(0)} mm above the lesser trochanter (${(N.cutT - N.cut).toFixed(0)} mm too low).`, why: `Leg ${sgn(N.L)} mm and offset ${sgn(N.O)} mm: a lax hip that dislocates. Bone cannot be added back.`, how: 'Restore length and offset with the implants: a longer head (+3.5 or +7), a high-offset neck, or a stem one size up seated higher.', tool: 'Trial heads and necks', here: true, undoStep: 'neck', salvage: ['Longer head (+3.5 or +7 mm)', 'High-offset neck', 'Stem one size up, seated higher'], apply: () => { const b = this.bestTrial(); if (b) { S.trial.high = b.high; S.trial.headLen = b.hl; this.reduceTrial(false); } } });
-      else if (N.sh - N.shI < -4) out.push({ key: 'stemlow', l: 'warn', what: `The broach (size ${S.broach.size}) sits ${(N.shI - N.sh).toFixed(0)} mm lower than planned.`, why: 'Undersized: a short leg, poor proximal fit and subsidence.', how: 'Broach one size up.', tool: 'Broaches', fix: { steps: ['broach'], prep: () => this.reBroach(+1) }, undoStep: 'broach' });
+      if (N.cut - N.cutT < -4) out.push({ key: 'cutlow', l: 'bad', irreversible: true, what: `Neck cut ${N.cut.toFixed(0)} mm above the lesser trochanter (${(N.cutT - N.cut).toFixed(0)} mm too low).`, why: `Leg ${sgn(N.L)} mm and offset ${sgn(N.O)} mm: a lax hip that dislocates. Bone cannot be added back.`, how: `Restore length and offset with the implants: a longer head (${headOffsets(S.trial.headD).slice(-2).map(headLabel).join(' or ')} mm), ${necks().length > 1 ? `the ${necks()[1].name} neck` : 'a high-offset neck'}, or a stem one size up seated higher.`, tool: 'Trial heads and necks', here: true, undoStep: 'neck', salvage: [`Longer head (${headOffsets(S.trial.headD).slice(-2).map(headLabel).join(' or ')} mm)`, necks().length > 1 ? `${necks()[1].name} neck` : 'High-offset neck', 'Stem one size up, seated higher'], apply: () => { const b = this.bestTrial(); if (b) { S.trial.high = b.high; S.trial.headLen = b.hl; this.reduceTrial(false); } } });
+      else if (N.sh - N.shI < -4) out.push({ key: 'stemlow', l: 'warn', what: `The broach (size ${sizeLabel(S.broach.size)}) sits ${(N.shI - N.sh).toFixed(0)} mm lower than planned.`, why: 'Undersized: a short leg, poor proximal fit and subsidence.', how: 'Broach one size up.', tool: 'Broaches', fix: { steps: ['broach'], prep: () => this.reBroach(+1) }, undoStep: 'broach' });
       out.push({ key: 'headshort', l: 'warn', what: `Leg ${sgn(N.L)} mm, offset ${sgn(N.O)} mm with this trial.`, why: 'A short leg or low offset makes the hip lax and unstable, and weakens the abductors.', how: 'Choose a longer head and/or a high-offset neck here (see "Show ideal").', tool: 'Trial heads and necks', here: true, noUndo: true, apply: () => { const b = this.bestTrial(); if (b) { S.trial.high = b.high; S.trial.headLen = b.hl; this.reduceTrial(false); } } });
     }
     const st = S.stab || {};
@@ -289,7 +291,7 @@ export const FIX = {
   reBroach(dSize) {
     const S = this.S, app = this.app;
     if (S.trial.reduced) this.dislocateTrial();
-    S.broach.done = false; S.bh = null; S.broach.useHand = false; S.broach.size = clamp(S.broach.size + dSize, 1, 12); S.calcar.done = false;
+    S.broach.done = false; S.bh = null; S.broach.useHand = false; S.broach.size = clamp(S.broach.size + dSize, 1, stemSizes()); S.calcar.done = false;
     S.trial.reduced = false; S.trial.onTrunnion = false; S.trial.failed = false; S.stab = {}; S.stabHand = null;
     if (this.broachObj) { app.femurGroup.remove(this.broachObj); this.broachObj = null; }
     if (this.trialObj) { app.femurGroup.remove(this.trialObj); this.trialObj = null; }

@@ -4,3 +4,13 @@ BodyParts3D, (c) The Database Center for Life Science (DBCLS), CC BY-SA 2.1 Japa
 The derived anatomy files in /assets are shared under CC BY-SA 4.0.
 Hand and controller models: WebXR Input Profiles (W3C Immersive Web, MIT), loaded from jsDelivr.
 Teaching model only. Not a validated surgical simulator and not for clinical decisions.
+
+Implant systems and instrument names
+Product names used in the trainer (CORAIL, PINNACLE, ARTICUL/EZE, Marathon, ACCOLADE, TRIDENT, Tritanium, X3,
+V40, LFIT, POLARSTEM, R3, OXINIUM, BIOLOX, LATITUD, System 8 and others) are trademarks of their owners
+(DePuy Synthes / Johnson & Johnson MedTech, Stryker, Smith+Nephew, CeramTec, Meril Life Sciences).
+This trainer is not made, approved or endorsed by any of these companies.
+The implants are simplified shapes built from published size tables, not manufacturer CAD files.
+Values that could not be found in a public document are marked "approx." in js/systems.js and in the menu.
+Always check the current instructions for use and surgical technique of the system you use.
+Sources for each system are listed in js/systems.js (`sources`) and shown in Menu > Implant system.

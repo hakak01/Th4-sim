@@ -1,7 +1,8 @@
 // Instruments and implants you pick up by hand, the tray they live on, and where they go when you let go.
 // Every instrument is built with its working tip at the local origin and its handle along local +Y.
 import * as THREE from 'three';
-import { stemSize, stemMesh, cupMesh, reamerMesh, scalpelMesh, charnleyMesh } from './implants.js';
+import { stemSize, stemMesh, cupMesh, reamerMesh, scalpelMesh, charnleyMesh, headMaterial } from './implants.js';
+import { instName, sawName } from './systems.js';
 export { stemSize };
 import { sampleVol } from './assets.js';
 
@@ -153,7 +154,7 @@ function planerMesh() {
   g.add(cyl(0.003, 0.003, 0.012, s, 0.01)); g.add(cyl(0.004, 0.004, 0.16, s, 0.09)); g.add(cyl(0.013, 0.013, 0.09, M.white(), 0.2));
   return g;
 }
-function headMesh(d, trial) { const g = new THREE.Group(); const m = new THREE.Mesh(new THREE.SphereGeometry(d / 2000, 32, 20), trial ? M.trial() : new THREE.MeshStandardMaterial({ color: 0xd8dde2, metalness: 0.95, roughness: 0.15 })); m.position.y = d / 2000; g.add(m); return g; }
+function headMesh(d, trial, mat) { const g = new THREE.Group(); const m = new THREE.Mesh(new THREE.SphereGeometry(d / 2000, 32, 20), trial ? M.trial() : headMaterial(false, mat)); m.position.y = d / 2000; g.add(m); return g; }
 function finalCupMesh(od) { const g = new THREE.Group(); const c = cupMesh(od, 36, { noLiner: true }); c.position.y = od / 2000; g.add(c); return g; }
 function linerMesh(od) {
   const g = new THREE.Group(); const R = od / 2000 - 0.0035;
@@ -194,8 +195,10 @@ const CATALOG = [
   { id: 'trialhead', name: 'Trial head', make: (P) => headMesh(P ? P.S.trial.headD : 36, true), grip: 0.018, kind: 'trialhead', group: 'Implants', row: 2, sizeOf: (P) => P.S.trial.headD },
   { id: 'liner', name: 'Liner', make: (P) => linerMesh(P ? P.S.cup.size : 54), grip: 0.02, kind: 'liner', group: 'Implants', row: 2, sizeOf: (P) => P.S.cup.size, strikeY: (P) => (P ? P.S.cup.size : 54) / 2000 - 0.0035 },
   { id: 'stemfinal', name: 'Femoral stem (final)', make: (P) => stemHand(P ? P.S.broach.size : 6), grip: 0.12, kind: 'stem', group: 'Implants', row: 2, sizeOf: (P) => P.S.broach.size, strikeY: (P) => stemSize(P ? P.S.broach.size : 6).L + 0.03 },
-  { id: 'headfinal', name: 'Femoral head (final)', make: (P) => headMesh(P ? P.S.trial.headD : 36, false), grip: 0.018, kind: 'head', group: 'Implants', row: 2, sizeOf: (P) => P.S.trial.headD, strikeY: (P) => (P ? P.S.trial.headD : 36) / 1000 },
+  { id: 'headfinal', name: 'Femoral head (final)', make: (P) => headMesh(P ? P.S.trial.headD : 36, false, P ? P.S.trial.headMat : 0), grip: 0.018, kind: 'head', group: 'Implants', row: 2, sizeOf: (P) => P.S.trial.headD + '/' + (P.S.trial.headMat | 0), strikeY: (P) => (P ? P.S.trial.headD : 36) / 1000 },
 ];
+// the active implant system names its own instruments and implants (the scrub nurse hands you the system's set)
+for (const c of CATALOG) c.name = c.id === 'saw' ? sawName(c.name) : instName(c.id, c.name);
 export const INSTRUMENT_NAMES = Object.fromEntries(CATALOG.map(c => [c.id, c.name]));
 
 export class Instruments {

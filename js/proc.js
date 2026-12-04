@@ -8,6 +8,7 @@ import { openGLSL, ZONE_FN } from './deform.js';
 import { sampleVol, volTexture } from './assets.js';
 import { stemSize, stemUniforms, headCentreStem, stemFrame, seatBroach, stemContact, stemMesh, cupMesh, reamerMesh, sawMesh, charnleyMesh, cortexT, NECK_ANGLE } from './implants.js';
 import { NAMES } from './scene.js';
+import { SYS, stemSizes, stemLabel, sizeLabel, necks, neckOf, neckOk, neckName, headDiams, headOffsets, defaultHeadLen, snapHead, headLabel, minCupFor, cupRange, implantRecord } from './systems.js';
 import { LAYER, FLAP } from './deform.js';
 
 const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -35,6 +36,7 @@ export class Procedure {
     this.fitCanalAxis();
     this.computePlan();
     this.S.targets.neckLevel = this.plan.cutLevel;
+    this.S.trial.headD = this.plan.headD; this.S.trial.headLen = defaultHeadLen(this.plan.headD); this.S.cup.size = Math.max(cupRange()[0], Math.min(cupRange()[1], this.S.cup.size));
     this.buildProps();
     this.steps = STEPS(this);
     this.cur = 0; this.anims = new Set();
@@ -49,12 +51,12 @@ export class Procedure {
       head: { cut: false, removed: false, teresIntact: null, teresCut: false, measured: 0 },
       acet: { retr: {}, exposure: 0, bites: [], labrumOut: false, pulvinarOut: false, femurForward: false, tal: false },
       reams: [], ream: { size: 46, incl: 40, antev: 15, depth: 0.0, sup: 0.0 },
-      cup: { size: 54, incl: 40, antev: 15, done: false, screws: [], seat: 0, trialDone: false },
+      cup: { size: Math.max(cupRange()[0], Math.min(cupRange()[1], 54)), incl: 40, antev: 15, done: false, screws: [], seat: 0, trialDone: false },
       liner: { done: false, tilt: 0 },
       box: { engaged: false, depth: 0, done: false }, canal: { entry: null, depth: 0, done: false, perf: false }, bh: null,
       broach: { size: 6, version: 12, varus: 0, lat: 0, done: false, fit: null },
       calcar: { done: false },
-      trial: { high: false, headLen: 0, headD: 36, reduced: false, onTrunnion: false },
+      trial: { high: 0, headLen: defaultHeadLen(36), headD: 36, headMat: 0, reduced: false, onTrunnion: false },
       fin: { stem: false, stemSeat: 0, head: false, headSeat: 0, reduced: false },
       final: false, repaired: false, quizI: 0,
     };
@@ -62,11 +64,14 @@ export class Procedure {
 
   // ---------- templating plan ----------
   computePlan() {
-    const od = 2 * Math.round((this.headR * 2000 + 6) / 2);
+    const [cMin, cMax] = cupRange();
+    const od = Math.max(cMin, Math.min(cMax, 2 * Math.round((this.headR * 2000 + 6) / 2)));
     const cupC = this.A.clone().add(new THREE.Vector3(0.003, 0, -0.001));
     const plan = { cup: od, cupC, version: 12 };
-    let best = null;
-    for (let k = 1; k <= 12; k++) {
+    // the largest head this cup takes (36 mm when it fits)
+    plan.headD = [...headDiams()].reverse().find(d => d <= 36 && od >= minCupFor(d)) || headDiams()[0];
+    let best = null; const nSz = stemSizes();
+    for (let k = 1; k <= nSz; k++) {
       const sz = stemSize(k);
       const fit = this.fitBroach(sz, 12, 0, 0);
       if (!fit.seated) continue;
@@ -75,10 +80,11 @@ export class Procedure {
       const cost = Math.abs(sh - 0.012);
       if (!best || cost < best.cost) best = { k, fit, shoulderAboveLT: sh, cost };
     }
-    if (!best) best = { k: 6, fit: this.fitBroach(stemSize(6), 12, 0, 0), shoulderAboveLT: 0.012 };
-    // head length/offset to restore leg length and offset
+    if (!best) { const k = Math.ceil(nSz / 2); best = { k, fit: this.fitBroach(stemSize(k), 12, 0, 0), shoulderAboveLT: 0.012 }; }
+    // neck option and head length to restore leg length and offset
     let opt = null;
-    for (const high of [false, true]) for (const hl of [-0.0035, 0, 0.0035, 0.007]) {
+    for (let high = 0; high < necks().length; high++) for (const hl of headOffsets(plan.headD)) {
+      if (!neckOk(high, best.k)) continue;
       const r = this.reconstruction(best.fit.M, stemSize(best.k), high, hl, cupC);
       const cost = Math.abs(r.lld) + 0.6 * Math.abs(r.offset);
       if (!opt || cost < opt.cost) opt = { high, hl, cost, r };
@@ -135,7 +141,7 @@ export class Procedure {
   // (it stops when its metaphyseal part grips the cortex), then tilted about its shoulder by any varus/valgus and
   // flexion/extension, sitting about 1 mm prouder for every degree off the canal axis.
   fitBroachFull(sz, versionDeg, varusDeg, flexDeg, lat) {
-    const key = `${sz.k},${versionDeg.toFixed(1)},${(lat * 1000).toFixed(1)}`;
+    const key = `${sz.sys},${sz.k},${versionDeg.toFixed(1)},${(lat * 1000).toFixed(1)}`;
     this._fitCache = this._fitCache || new Map();
     let fit = this._fitCache.get(key);
     const ax = this.stemAxes(versionDeg, 0, lat);
@@ -976,7 +982,7 @@ Object.assign(Procedure.prototype, {
     // evaluate
     const fb = []; const toCut = this.shoulderHeight(fit.M, sz) - S.neck.level; // + = shoulder above the calcar cut
     S.broach.toCut = toCut;
-    fb.push({ l: 'info', t: `Size ${sz.k} seated with its medial shoulder ${toCut >= 0 ? mm(toCut) + ' mm above' : mm(-toCut) + ' mm below'} the neck cut.` });
+    fb.push({ l: 'info', t: `${stemLabel(sz.k)} broach seated with its medial shoulder ${toCut >= 0 ? mm(toCut) + ' mm above' : mm(-toCut) + ' mm below'} the neck cut.` });
     if (!fit.seated) fb.push({ l: 'bad', t: 'The broach does not grip: it keeps sinking. Undersized stems subside and rotate. Go up a size.' });
     else if (toCut > 0.004) fb.push({ l: 'warn', t: 'The broach stops proud of the cut: the canal is too tight for this size. Forcing it risks a calcar fracture; check alignment or go down a size.' });
     else if (toCut < -0.008) fb.push({ l: 'warn', t: 'The broach sits well below the cut: probably undersized. Try the next size up for proximal fill.' });
@@ -992,14 +998,21 @@ Object.assign(Procedure.prototype, {
     if (Math.abs(S.broach.flex || 0) > 5) fb.push({ l: 'warn', t: `Broach ${Math.abs(S.broach.flex)}° ${S.broach.flex > 0 ? 'flexed' : 'extended'} in the canal: the tip will hit the anterior or posterior cortex.` });
     const comb = S.cup.antev + S.broach.version;
     fb.push({ l: comb >= 25 && comb <= 50 ? 'good' : 'warn', t: `Combined anteversion (cup + stem): ${comb}°. Many surgeons aim for about 25–45°.` });
-    if (sz.k < this.plan.stem - 1) fb.push({ l: 'info', t: `Template suggested size ${this.plan.stem}.` });
+    if (sz.k < this.plan.stem - 1) fb.push({ l: 'info', t: `Template suggested size ${sizeLabel(this.plan.stem)}.` });
     this.setResult('broach', fb);
   },
   // ---------- trial reduction ----------
   reduceTrial(doReduce, byHand, traction) {
     const S = this.S, app = this.app; if (!S.broach.done || !S.cup.done) { app.ui.toast('You need a seated broach and a cup.'); return; }
     if (!S.liner.done) { app.ui.toast('Seat the liner first.'); return; }
-    if (S.trial.headD === 36 && S.cup.size < 50) { app.ui.toast('A 36 mm head needs a cup of 50 mm or more.'); S.trial.headD = 32; }
+    if (S.cup.size < minCupFor(S.trial.headD)) { // the liner for this head needs a bigger shell
+      const d = [...headDiams()].reverse().find(x => S.cup.size >= minCupFor(x)) || headDiams()[0];
+      app.ui.toast(`A ${S.trial.headD} mm ${SYS().heads.name} head needs a ${SYS().cup.name} shell of ${minCupFor(S.trial.headD)} mm or more: using ${d} mm.`);
+      S.trial.headD = d; S.trial.headLen = snapHead(d, S.trial.headLen); app.instruments && (app.instruments.rebuild('trialhead'), app.instruments.rebuild('headfinal'));
+    }
+    if (!neckOk(S.trial.high, S.broach.sz.k)) { app.ui.toast(`${neckName(S.trial.high)} is not made in ${stemLabel(S.broach.sz.k)}: using ${neckName(0)}.`); S.trial.high = 0; }
+    const rule = SYS().stem.rule && SYS().stem.rule(S.broach.sz, neckOf(S.trial.high), S.trial.headD, S.trial.headLen);
+    if (rule) app.ui.toast(rule);
     const sz = S.broach.sz; const r = this.reconstruction(S.broach.M, sz, S.trial.high, S.trial.headLen, this.cupC);
     S.recon = r;
     if (this.cupObj) { this.props.remove(this.cupObj); }
@@ -1041,7 +1054,7 @@ Object.assign(Procedure.prototype, {
   showFinalStem() {
     const S = this.S, app = this.app;
     if (this.stemObj) app.femurGroup.remove(this.stemObj);
-    const st = stemMesh(S.broach.sz, S.trial.high, S.trial.headLen, S.fin.head ? S.trial.headD : 0); st.matrixAutoUpdate = false; st.matrix.copy(S.broach.M);
+    const st = stemMesh(S.broach.sz, S.trial.high, S.trial.headLen, S.fin.head ? S.trial.headD : 0, { headMat: S.trial.headMat }); st.matrixAutoUpdate = false; st.matrix.copy(S.broach.M);
     if (!S.fin.head) st.children.forEach(c => { if (c.geometry && c.geometry.type === 'SphereGeometry') c.visible = false; });
     app.femurGroup.add(st); this.stemObj = st;
     if (this.trialObj) { app.femurGroup.remove(this.trialObj); this.trialObj = null; }
@@ -1137,6 +1150,7 @@ Object.assign(Procedure.prototype, {
       const fresh = this.freshState();
       for (const [k, v] of Object.entries(S)) this.S[k] = (v && typeof v === 'object' && !Array.isArray(v) && !v.isVector3 && fresh[k] && typeof fresh[k] === 'object' && !Array.isArray(fresh[k])) ? { ...fresh[k], ...v } : v;
       S = this.S;
+      if (!headDiams().includes(S.trial.headD)) S.trial.headD = this.plan.headD; S.trial.headLen = snapHead(S.trial.headD, S.trial.headLen); S.trial.high = neckOf(S.trial.high) === necks()[0] ? 0 : necks().indexOf(neckOf(S.trial.high));
       if (S.marks && (S.marks.gt || S.marks.shaft)) this.drawMarks();
       if (S.incision) { this.applySkinCut(); this.buildFatFloor(S.incision); }
       if (S.fat) this.applyFatCut();
@@ -1180,6 +1194,7 @@ Object.assign(Procedure.prototype, {
     fb.push(S.repaired ? { l: 'good', t: 'Posterior capsule and rotators repaired to the trochanter. A meta-analysis found about eight times fewer dislocations with this repair (Kwon 2006).' }
       : { l: 'bad', t: 'No posterior repair. Without it, dislocation after the posterior approach was about 4.5% versus 0.5% with repair in a meta-analysis (Kwon 2006).' });
     if (!S.closed.skin) fb.push({ l: 'warn', t: 'The wound was not closed in layers.' });
+    if (S.fin.stem) fb.push({ l: 'info', t: 'Implant record for the operation note (stickers): ' + implantRecord(S) });
     this.animatePose({ flex: 35, add: 8, rot: 0, knee: 45, shift: new THREE.Vector3() }, 1.0);
     app.retract.apply(); if (this.walls) this.walls.visible = false;
     if (app.instruments) { app.instruments.unseatCharnley(); app.instruments.returnAll(); }

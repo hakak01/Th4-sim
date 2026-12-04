@@ -1,6 +1,7 @@
 // Page UI: step rail, step card, controls, drawing and tapping on the 3D view.
 import * as THREE from 'three';
 import { GROUPS, labelFor, nameOf } from './structures.js';
+import { SYS, SYSTEMS, SYSTEM_LIST, HEAD_MATS, POWER_SOURCE, preferredSystemId, setPreferredSystem, branded } from './systems.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -22,7 +23,14 @@ export class UI {
     $('btnLabels').onclick = () => { app.labels.setAll(!app.labels.all); };
     $('btnNames').onclick = () => { app.structs.labels = !app.structs.labels; this.syncLabelButtons(); if (!app.structs.labels) app.labels.show('hover', null); app.vr && app.vr.drawWrist(); };
     $('btnMenu').onclick = () => app.session.showMenu(false);
-    $('mContinue').onclick = () => { if (app.session.saved && !this.restored) { this.restored = true; app.session.restore(app.session.saved); } this.hideMenu(); };
+    $('mContinue').onclick = () => {
+      const ses = app.session;
+      // no saved case and a different system chosen: start the new case with it
+      if (!ses.saved && !this.restored && preferredSystemId() !== SYS().id && app.proc.cur === 0 && !app.proc.S.incision) { ses.newCase(ses.mode); return; }
+      if (ses.saved && !this.restored) { this.restored = true; ses.restore(ses.saved); } this.hideMenu();
+    };
+    this.buildSystemPicker();
+    $('brandSys').textContent = 'right hip · lateral decubitus' + (branded() ? ` · ${SYS().stem.name} + ${SYS().cup.name}` : '');
     $('mPractice').onclick = () => app.session.newCase('practice');
     $('mTest').onclick = () => app.session.newCase('test');
     $('mClose').onclick = () => this.hideMenu();
@@ -125,7 +133,7 @@ export class UI {
       const id = 'ctl_' + c.id;
       wrap.innerHTML = `<label for="${id}">${esc(c.label)}</label><input id="${id}" type="range" min="${c.min}" max="${c.max}" step="${c.step}"><output for="${id}"></output>`;
       const inp = wrap.querySelector('input'), out = wrap.querySelector('output');
-      const fmt = (v) => (Math.round(v * 10) / 10) + (c.unit ? (c.unit === '°' ? '°' : ' ' + c.unit) : '');
+      const fmt = c.fmt || ((v) => (Math.round(v * 10) / 10) + (c.unit ? (c.unit === '°' ? '°' : ' ' + c.unit) : ''));
       inp.value = c.get(); out.textContent = fmt(c.get());
       inp.oninput = () => { c.set(+inp.value); out.textContent = fmt(+inp.value); };
       c._sync = () => { inp.value = c.get(); out.textContent = fmt(c.get()); };
@@ -151,6 +159,28 @@ export class UI {
       wrap.appendChild(bb);
     }
     return wrap;
+  }
+  // implant system picker in the main menu, with what each system is and where the numbers come from
+  buildSystemPicker() {
+    const sel = $('mSys'); if (!sel) return;
+    sel.innerHTML = SYSTEM_LIST.map(id => `<option value="${id}">${esc(SYSTEMS[id].label)}</option>`).join('');
+    sel.value = preferredSystemId();
+    const show = () => {
+      const s = SYSTEMS[sel.value], st = s.stem;
+      const range = (a) => `${a[0]}–${a[a.length - 1]}`;
+      const lines = [];
+      lines.push(`<span>${esc(s.blurb)}</span>`);
+      lines.push(`<span><b>Stem: ${esc(st.name)}</b> (sizes ${esc(range(st.sizes))}, ${esc(st.taper)} taper). ${esc(st.desc)} Necks: ${esc(st.necks.map(n => n.name).join(', '))}.</span>`);
+      lines.push(`<span><b>Cup: ${esc(s.cup.name)}</b> (${s.cup.min}–${s.cup.max} mm). ${esc(s.cup.desc)}${s.cup.liner && s.id !== 'generic' ? ' Liner: ' + esc(s.cup.liner) + '.' : ''}</span>`);
+      lines.push(`<span><b>Heads: ${esc(s.heads.name)}</b> ${esc(s.heads.diams.join(' / '))} mm; ${esc(s.heads.mats.map(m => HEAD_MATS[m].name).join(', '))}.</span>`);
+      for (const n of s.notes) lines.push(`<span class="note">${esc(n)}</span>`);
+      if (s.sources.length) lines.push(`<span class="note">Sources:</span><ul>${[...s.sources, POWER_SOURCE].map(([t, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a></li>`).join('')}</ul>`);
+      if (s.id !== 'generic') lines.push('<span class="note">Product names are trademarks of their owners. This trainer is not made or endorsed by them. Shapes are simplified from published size tables; check the current IFU before relying on any number.</span>');
+      if (s.id !== SYS().id) lines.push(`<span class="note" style="color:var(--warn)">This case uses ${esc(SYS().label)}. Start a new case to use the system above.</span>`);
+      $('mSysInfo').innerHTML = lines.join('');
+    };
+    sel.onchange = () => { setPreferredSystem(sel.value); show(); };
+    show();
   }
   syncSliders() { for (const c of (this._sync || [])) c._sync && c._sync(); this.legBox(); }
 

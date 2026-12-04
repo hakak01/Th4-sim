@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadAssets } from './assets.js';
 import { G, makeCut, makeNoiseTexture } from './mats.js';
-import { buildTheatre, buildTable, buildDrapes, buildPositioners, buildAnatomy, bodyToWorld, Picker } from './scene.js';
+import { buildTheatre, buildTable, buildDrapes, buildScreen, buildPositioners, buildAnatomy, bodyToWorld, Picker } from './scene.js';
 import { Rig } from './rig.js';
 import { Procedure } from './proc.js';
 import { UI } from './ui.js';
@@ -40,7 +40,7 @@ async function start() {
   const tableH = 0.80;
   const b2w = bodyToWorld(tableH);
   const patient = new THREE.Group(); patient.matrixAutoUpdate = false; patient.matrix.copy(b2w); scene.add(patient);
-  for (const f of [buildTable(tableH), buildDrapes(tableH)]) { f.userData.furniture = true; scene.add(f); }
+  for (const f of [buildTable(tableH), buildDrapes(tableH), buildScreen(tableH)]) { f.userData.furniture = true; scene.add(f); }
   const cuts = { skin: makeCut(), fat: makeCut(), fascia: makeCut(), capsule: makeCut() };
   const anat = buildAnatomy(assets, cuts);
   patient.add(anat.group);

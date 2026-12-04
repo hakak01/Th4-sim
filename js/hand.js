@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { sampleVol } from './assets.js';
 import { stemSize, stemFrame, seatBroach, stemMesh, headCentreStem, stemUniforms, cupMesh, cortexT, NECK_ANGLE } from './implants.js';
+import { stemLabel, cupRange } from './systems.js';
 import { tissueMaterial, boneFaceMaterial, bindFace, G } from './mats.js';
 import { setCutPath } from './deform.js';
 import { NAMES } from './scene.js';
@@ -563,7 +564,7 @@ export const HAND = {
     this.results.ream = null; this.setResult('ream', fb);
   },
   nextReamer(delta) {
-    const S = this.S; const to = clamp(S.ream.size + delta, 40, 66);
+    const S = this.S; const to = clamp(S.ream.size + delta, Math.min(40, cupRange()[0] - 2), Math.max(66, cupRange()[1]));
     if (Math.abs(to - S.ream.size) > 2) this.warnOnce('skip', 'Go up one reamer size (2 mm) at a time.');
     S.ream.size = to; this.app.instruments.rebuild('reamer'); this.app.ui.render(); this.app.vr && this.app.vr.refresh();
   },
@@ -907,7 +908,7 @@ export const HAND = {
     bh.depth = Math.min(bh.depth + step, fit.d);
     const prog = clamp(1 - (fit.d - bh.depth) / 0.03, 0, 1);
     if (bh.depth >= fit.d - 0.0005 || !fit.seated && bh.depth > 0.04) { this.seatBroachHand(fit, sz); return { pitch: 0.9 }; }
-    this.note('broach', 'info', `Broach size ${sz.k}: advancing.`);
+    this.note('broach', 'info', `${stemLabel(sz.k)} broach: advancing.`);
     return { pitch: 0.2 + 0.6 * prog };
   },
   seatBroachHand(fit, sz) {
@@ -1019,7 +1020,7 @@ export const HAND = {
   seatFinalStem() {
     const S = this.S; S.fin.stem = true; S.fin.stemSeat = 1; this.showFinalStem(); this.syncUsedInstruments();
     const I = this.app.instruments; for (const id of ['broach', 'trialhead']) { const it = I.byId[id]; if (it && !it.held && it.state !== 'tray') I.home(it, false); }
-    this.note('final', 'good', `Final stem size ${S.broach.size} seated at the level of the last broach.`);
+    this.note('final', 'good', `Final ${stemLabel(S.broach.size)} stem seated at the level of the last broach.`);
   },
   trunnionWorld() { // where the head goes on the stem, world frame
     const S = this.S; const nk = headCentreStem(S.broach.sz || stemSize(S.broach.size), S.trial.high, S.trial.headLen);

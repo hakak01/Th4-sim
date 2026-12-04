@@ -50,14 +50,18 @@ export function buildTable(tableH) {
 }
 
 // Blue drapes over the torso and the down (left) leg. World frame: feet toward +X, anterior toward -Z, patient's right side up.
-export function buildDrapes(tableH) {
-  const mat = new THREE.MeshStandardMaterial({ color: 0x1f5878, roughness: 0.95, envMapIntensity: 0.35 });
+function drapeMaterial(color = 0x1f5878, side = THREE.FrontSide) {
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.95, envMapIntensity: 0.35, side });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uNoiseT = G.uNoiseT;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;\n' + NOISE_GLSL)
       .replace('#include <color_fragment>', '#include <color_fragment>\n float wv=fbm(vW*vec3(9.,3.,9.)); diffuseColor.rgb*=0.82+0.24*wv;');
   };
+  return mat;
+}
+export function buildDrapes(tableH) {
+  const mat = drapeMaterial();
   const g = new THREE.Group();
   const limb = (a, b, r1, r2, squash = 1) => {
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
@@ -87,6 +91,81 @@ export function buildDrapes(tableH) {
   const sheet2 = sheet.clone(); sheet2.position.z = -0.84; sheet2.rotation.y = Math.PI; g.add(sheet2);
   const flat = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.012, 0.6), mat); flat.position.set(-0.1, tableH + 0.004, -0.555); g.add(flat);
   return g;
+}
+
+// Anaesthesia screen ("ether screen") across the chest, as in a real theatre: a stainless steel arch clamped to the
+// table rails at the level of the lower chest, with the sterile drape clipped up over it. It separates the
+// anaesthetist at the head end from the sterile field. Behind it: an IV stand with a bag of saline and the patient
+// monitor. World frame: feet toward +X, the patient's back (the surgeon) toward +Z, table centred at z = -0.555.
+export function buildScreen(tableH) {
+  const g = new THREE.Group(); g.name = 'anaesthesiaScreen';
+  const steel = new THREE.MeshStandardMaterial({ color: 0xc3c9cd, metalness: 0.9, roughness: 0.25 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x2a2f33, metalness: 0.3, roughness: 0.6 });
+  const x0 = -0.5, zA = -0.835, zP = -0.275, yTop = tableH + 0.68; // posts just outside the side rails
+  // the arch: up from each rail clamp, across above the chest
+  const r = 0.05;
+  const pts = [
+    new THREE.Vector3(x0, tableH - 0.02, zA), new THREE.Vector3(x0, yTop - r, zA), new THREE.Vector3(x0, yTop - r * 0.3, zA + r * 0.3),
+    new THREE.Vector3(x0, yTop, zA + r), new THREE.Vector3(x0, yTop + 0.005, -0.555), new THREE.Vector3(x0, yTop, zP - r),
+    new THREE.Vector3(x0, yTop - r * 0.3, zP - r * 0.3), new THREE.Vector3(x0, yTop - r, zP), new THREE.Vector3(x0, tableH - 0.02, zP)];
+  const arch = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), 120, 0.0095, 12, false), steel); g.add(arch);
+  for (const z of [zA, zP]) { // rail clamps with tightening knobs
+    const cl = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.035), dark); cl.position.set(x0, tableH - 0.045, z); g.add(cl);
+    const kn = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.03, 16), dark); kn.rotation.x = Math.PI / 2; kn.position.set(x0 + 0.04, tableH - 0.045, z + Math.sign(z + 0.555) * 0.025); g.add(kn);
+  }
+  // the drape: up from the chest to the bar, over it, and hanging down the head side; beyond the table it hangs low
+  const zc = -0.535, R = 0.19, yc = tableH + 0.185; // the draped chest under the screen
+  const chestTop = (z) => { const d = z - zc; if (Math.abs(d) < R) return yc + Math.sqrt(R * R - d * d) * 0.97; return Math.abs(z + 0.555) < 0.27 ? tableH + 0.012 : tableH - 0.25; };
+  const NU = 48, NV = 40; const z0 = -0.97, z1 = -0.14;
+  const geo = new THREE.PlaneGeometry(1, 1, NU, NV); const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i) + 0.5, v = p.getY(i) + 0.5; const z = z0 + (z1 - z0) * u;
+    const bot = chestTop(z); const inside = z > zA - 0.01 && z < zP + 0.01; const top = inside ? yTop + 0.012 : yTop - 0.05 - 0.6 * Math.min(1, Math.max(Math.abs(z - zA), Math.abs(z - zP)) / 0.5) * (z < zA || z > zP ? 1 : 0);
+    const fold = Math.sin(u * Math.PI * 11 + v * 1.3) * 0.009 + Math.sin(u * Math.PI * 4.3) * 0.006;
+    let x, y;
+    if (v < 0.6) { const t = v / 0.6; y = bot + (top - bot) * t; x = x0 + 0.018 + fold * (1 - t) + 0.02 * Math.pow(1 - t, 3); } // field side: up to the bar
+    else if (v < 0.68) { const a = (v - 0.6) / 0.08 * Math.PI; y = top + Math.sin(a) * 0.012; x = x0 + Math.cos(a) * 0.018; } // over the bar
+    else { const t = (v - 0.68) / 0.32; y = Math.max(bot + 0.01, top - t * 0.42); x = x0 - 0.018 - t * 0.05 - fold * t; } // head side: hanging
+    p.setXYZ(i, x, y, z);
+  }
+  geo.computeVertexNormals();
+  const drape = new THREE.Mesh(geo, drapeMaterial(0x1f5878, THREE.DoubleSide)); drape.name = 'screenDrape'; g.add(drape);
+  // towel clips holding the drape to the bar
+  for (const z of [zA + 0.12, -0.555, zP - 0.12]) { const c = new THREE.Mesh(new THREE.TorusGeometry(0.009, 0.0018, 6, 16), steel); c.position.set(x0 + 0.02, yTop - 0.004, z); c.rotation.y = Math.PI / 2; g.add(c); }
+  // IV stand at the head end with a bag of saline, the line running to the patient's arm
+  const ivx = -0.98, ivz = -0.18;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 1.95, 12), steel); pole.position.set(ivx, 0.975, ivz); g.add(pole);
+  const hook = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.004, 6, 24, Math.PI), steel); hook.position.set(ivx, 1.95, ivz); g.add(hook);
+  const bag = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.12, 6, 16), new THREE.MeshStandardMaterial({ color: 0xe8f1f2, roughness: 0.15, metalness: 0, transparent: true, opacity: 0.72 }));
+  bag.scale.set(1, 1, 0.45); bag.position.set(ivx + 0.045, 1.8, ivz); g.add(bag);
+  const line = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(ivx + 0.045, 1.7, ivz), new THREE.Vector3(ivx + 0.06, 1.3, ivz - 0.05), new THREE.Vector3(-0.85, 1.05, -0.33)]), 40, 0.0018, 6, false), new THREE.MeshStandardMaterial({ color: 0xdfe8ea, roughness: 0.3 }));
+  g.add(line);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.03, 5), dark); base.position.set(ivx, 0.05, ivz); g.add(base);
+  // patient monitor on a stand beside the anaesthetist, turned toward the surgeon
+  const mon = new THREE.Group(); mon.position.set(-1.22, 1.5, 0.05); mon.rotation.y = 0.75;
+  const housing = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.07), new THREE.MeshStandardMaterial({ color: 0xd9dcd8, roughness: 0.55 }));
+  mon.add(housing);
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.24), new THREE.MeshBasicMaterial({ map: monitorTexture(), toneMapped: false })); scr.position.z = 0.036; mon.add(scr);
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.35, 10), steel); arm.position.set(0, -0.82, -0.02); mon.add(arm);
+  const mb = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.03, 5), dark); mb.position.set(0, -1.47, -0.02); mon.add(mb);
+  g.add(mon);
+  return g;
+}
+// a static vital-signs screen: ECG, SpO2 and arterial traces with their numbers
+function monitorTexture() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 352; const x = c.getContext('2d');
+  x.fillStyle = '#05080a'; x.fillRect(0, 0, 512, 352);
+  const trace = (y0, col, fn) => { x.strokeStyle = col; x.lineWidth = 2.2; x.beginPath(); for (let i = 0; i <= 360; i++) { const yy = y0 + fn(i); i ? x.lineTo(i + 8, yy) : x.moveTo(i + 8, yy); } x.stroke(); };
+  const ecg = (i) => { const t = (i % 72) / 72; return t > 0.42 && t < 0.46 ? -34 * Math.sin((t - 0.42) / 0.04 * Math.PI) : t > 0.46 && t < 0.49 ? 10 : t > 0.62 && t < 0.74 ? -7 * Math.sin((t - 0.62) / 0.12 * Math.PI) : t > 0.3 && t < 0.36 ? -4 * Math.sin((t - 0.3) / 0.06 * Math.PI) : 0; };
+  const pleth = (i) => { const t = (i % 72) / 72; return -26 * (t < 0.3 ? Math.sin(t / 0.3 * Math.PI / 2) : Math.exp(-(t - 0.3) * 3.2) * (1 + 0.15 * Math.sin((t - 0.3) * 18))); };
+  trace(80, '#3ee07a', ecg); trace(178, '#4ad8f0', (i) => pleth(i) + 14); trace(270, '#f05a5a', (i) => pleth(i + 5) * 1.25 + 16);
+  x.font = '600 18px sans-serif'; x.fillStyle = '#3ee07a'; x.fillText('II', 12, 28); x.fillStyle = '#4ad8f0'; x.fillText('SpO2', 12, 134); x.fillStyle = '#f05a5a'; x.fillText('ART', 12, 226);
+  x.textAlign = 'right';
+  x.font = '700 54px sans-serif'; x.fillStyle = '#3ee07a'; x.fillText('72', 500, 88); x.fillStyle = '#4ad8f0'; x.fillText('99', 500, 190);
+  x.font = '700 34px sans-serif'; x.fillStyle = '#f05a5a'; x.fillText('118/66', 500, 268); x.font = '600 20px sans-serif'; x.fillText('(84)', 500, 294);
+  x.font = '600 16px sans-serif'; x.fillStyle = '#9aa4a8'; x.fillText('HR', 500, 34); x.fillText('SpO2 %', 500, 136); x.fillText('NIBP', 500, 222);
+  x.textAlign = 'left'; x.fillStyle = '#e8d24a'; x.font = '600 18px sans-serif'; x.fillText('EtCO2 34   RR 12   T 36.4', 12, 336);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
 // pelvic positioners: pubic post anterior, sacral post posterior (world coords from body landmarks)

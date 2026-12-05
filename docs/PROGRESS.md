@@ -62,6 +62,12 @@
   in 100 mm with the same shaking → entry 1 mm from the box floor point, direction 0.1° from the aim, hole and finder
   0.000 mm off the track; withdraw frees it, redirect works. Panel buttons unchanged.
   Merged into main (PR #8, 2026-12-05).
+- Code split (2026-12-05), no change in behaviour: js/proc.js (1252 lines) → proc.js core + proc-plan, proc-view,
+  proc-incise, proc-release, proc-neck, proc-acet, proc-femur; js/hand.js (1097 lines) → hand.js core + hand-soft,
+  hand-neck, hand-acet, hand-femur. All under 300 lines. Methods were moved word for word by a parser-based script
+  and are added to `Procedure.prototype` / `HAND` as before. Checked: ESLint finds no undefined names; in a headless
+  browser the page loads with no script errors, `Procedure.prototype` has the same 264 methods with the same code, and
+  a run through all 22 steps with the panel buttons gives the same final case state and feedback as before the split.
 
 ## Known limits
 - Knee bends about one fixed axis: around 120° flexion there is a small gap between tibia and condyles.

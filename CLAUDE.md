@@ -22,7 +22,13 @@ Start: `index.html` → `js/main.js`. Hosted as static files (`netlify.toml`, `_
   - `proc-acet.js` – acetabular exposure, reaming, cup.
   - `proc-femur.js` – broaching, trial and final reduction, leg length/offset feedback, impingement, stability.
 - `steps.js` – the 22 steps: goal, instruments, VR and computer actions, errors, checks.
-- `hand.js` – what each instrument does when used by hand, with a panel backup for computer use.
+- `hand.js` – instruments used by hand (`HAND`, with a panel backup for computer use): frames, running feedback,
+  the calls from held instruments, the leg (dislocation, reduction, stability). The actions for each part of the
+  operation are in these files and are added to `HAND` at the end of hand.js:
+  - `hand-soft.js` – skin marker landmarks, fat layer, stay sutures, repair and closure.
+  - `hand-neck.js` – neck cut with the saw held in its kerf, neck cut guide, head removal.
+  - `hand-acet.js` – acetabular retractors, labrum and pulvinar, reaming, cup and screws, liner.
+  - `hand-femur.js` – box chisel, canal finder, broaching, calcar, final stem and head.
 - `femtrack.js` – box chisel and canal finder by hand: aim from the steady hand, entry on the bone surface, held in their track.
 - `fixes.js` – "Show ideal" ghosts, "How to fix", "Fix it here", salvage options in test mode.
 - `implants.js` – stem, cup, reamer, saw and other meshes; femoral canal fit model.

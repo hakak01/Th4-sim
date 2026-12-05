@@ -270,20 +270,11 @@ export const HAND_NECK = {
     const tipB = this.toBody(d.tip); const pIn = ck.entry.clone().addScaledVector(ck.entryAx, -ck.depth); // where the screw tip sits inside the head
     f.pose.premultiply(new THREE.Matrix4().makeTranslation(tipB.x - pIn.x, tipB.y - pIn.y, tipB.z - pIn.z));
     f.offset = it.obj.matrixWorld.clone().invert().multiply(this.app.patient.matrixWorld).multiply(f.pose);
-    f.held = it; S.head.removed = true;
+    f.held = it; S.head.removed = true; this.specimenOut(it); // the head is now an object on the corkscrew
     const skid = this.app.instruments.items.find(x => x.kind === 'skid' && x.state !== 'tray' && this.app.instruments.tipWorld(x).distanceTo(d.tip) < 0.07);
     this.note('head', 'good', `Head removed on the corkscrew (${mm(ck.depth)} mm deep, ${mm(ck.offC)} mm off centre).`);
     this.note('head', skid ? 'good' : 'info', skid ? 'Bone skid used to lever the head out.' : 'A bone skid under the head helps lever it out without straining the soft tissues.');
     this.pulseHeld(it, 0.8, 120);
-  },
-  gauge(it, d) {
-    const S = this.S; if (S.head.measured) return;
-    const H = this.headCentreBody(); const tipB = this.toBody(d.tip);
-    if (Math.abs(tipB.distanceTo(H) - this.headR) < 0.008) {
-      S.head.measured = Math.round(this.headR * 2000);
-      this.note('head', 'info', `Head gauge: ${S.head.measured} mm. Start reaming about ${S.head.measured - 4} mm and expect a cup near ${this.plan.cup} mm.`);
-      this.pulseHeld(it, 0.4, 40);
-    }
   },
   cutTeres(tipB) {
     const S = this.S; if (!this.teresA || S.head.teresCut || !S.head.teresIntact) return false;
@@ -293,7 +284,7 @@ export const HAND_NECK = {
   },
   removeHeadForMe() {
     const S = this.S; if (!S.neck.done) { this.app.ui.toast('Cut the neck first.'); return; }
-    S.head.teresCut = true; S.head.removed = true; if (this.frag) this.frag.held = null; this.updateFragment(); this.updateTeres();
-    this.note('head', 'info', 'Head removed for you (panel).');
+    S.head.teresCut = true; S.head.removed = true; if (this.frag) this.frag.held = null; this.updateFragment(); this.updateTeres(); this.specimenOut(null);
+    this.note('head', 'info', 'Head removed for you (panel). It is on the instrument tray, next to the head gauge.');
   },
 };

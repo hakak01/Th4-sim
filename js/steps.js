@@ -22,6 +22,16 @@ export function STEPS(P) {
   const ACET_VIEW = () => { const n = S.acet.exposure || 0; return { zone: 'acet', dir: [-0.74, 0.32, -0.55], ab: [0.03 + 0.004 * n, 0.024 + 0.004 * n, 0.012], cam: 'acet', dist: 0.36 }; };
   const FEM_VIEW = (dist = 0.38) => ({ zone: 'femur', dir: [-0.55, 0.8, 0.2], ab: [0.04, 0.03, 0.03], cam: 'femur', dist });
   // after the head is out, the neck can be cut again lower (with the saw by hand, or this button) to shorten the leg
+  // the removed head: pass it through the gauge holes (panel backup), and a practice head of another size
+  const HOLES = [40, 42, 44, 46, 48, 50, 52, 54, 56, 58];
+  const headControls = () => [
+    ...(S.head.removed ? [{ type: 'choice', label: 'Pass the head through the hole (mm)', options: HOLES.map(String), get: () => HOLES.indexOf(P._lastHole), set: (i) => { P._lastHole = HOLES[i]; P.tryHole(HOLES[i], 'panel'); } },
+      { type: 'readout', items: [{ label: 'Head size (gauge)', value: S.head.measured ? `${S.head.measured} mm` : 'not measured yet' }] }] : []),
+    { type: 'slider', id: 'pracHead', label: 'Practice: head size', min: 40, max: 58, step: 0.5, unit: 'mm', get: () => P.headTrueD(), set: (v) => P.setPracticeHead(v, true) },
+    { type: 'buttons', items: [
+      { label: 'Random head size', onClick: () => { let v; do { v = 40 + Math.round(Math.random() * 36) / 2; } while (Math.abs(v - P.headTrueD()) < 1.5); P.setPracticeHead(v); app.ui.render(); } },
+      { label: 'Real head size', hidden: !S.head.practiceD, onClick: () => { P.setPracticeHead(0); app.ui.render(); } }] },
+  ];
   const recutBtn = () => P.lateRecut && P.lateRecut() ? [{ label: `Re-cut the neck 2 mm lower (now ${mm(S.neck.level)} mm)`, onClick: () => P.recutNeck(S.neck.level - 0.002) }] : [];
   const POST_VIEW = (dist = 0.4) => ({ zone: 'post', mask: LAYER.abductors | LAYER.muscle | LAYER.vessel, dir: [-0.62, 0.78, 0.04], ab: [0.034, 0.026, 0.012], cam: 'post', dist });
   const steps = [];
@@ -248,17 +258,15 @@ export function STEPS(P) {
     id: 'head', title: 'Remove the femoral head', eyebrow: 'Femur', view: FEM_VIEW(0.36),
     text: 'Screw the corkscrew into the centre of the cut surface, along the axis of the neck, and twist the head out. Divide the ligamentum teres if it is still attached. A bone skid under the head levers it out without tearing the soft tissues. Measure the head: it predicts the cup size.',
     instruments: ['Corkscrew', 'Bone skids', 'Scalpel', 'Head gauge'],
-    hand: 'Push the corkscrew into the middle of the cut neck, in line with the neck, and twist your wrist to screw it in (controllers: or hold the trigger). Then pull it out: the head comes with it. Touch the removed head with the head gauge. If the neck is too long, cut it again lower with the saw.',
+    hand: 'Push the corkscrew into the middle of the cut neck, in line with the neck, and twist your wrist to screw it in (controllers: or hold the trigger). Then pull it out: the head comes with it. Take the head off the corkscrew with your other hand (or put the corkscrew on the tray: the head is left there). Pass the head through the holes of the head gauge: its size is the smallest hole it goes through. If the neck is too long, cut it again lower with the saw.',
     how: 'Use the buttons: divide the ligamentum teres if needed, remove the head, measure it.',
     errors: [['Corkscrew off centre', 'It spins in the head or cuts out: start in the centre of the cut surface.'], ['Not deep enough', 'It pulls out of soft bone: screw in at least 2 cm.'], ['Incomplete neck cut', 'The head will not move: finish the cut with the saw instead of levering.'], ['Ligamentum teres intact', 'It tethers the head: divide it with a long knife.']],
     controls: () => [{ type: 'buttons', items: [
       { label: 'Divide ligamentum teres', hidden: !(S.head.teresIntact && !S.head.teresCut), onClick: () => { S.head.teresCut = true; P.updateTeres(); P.note('head', 'good', 'Ligamentum teres divided.'); } },
       { label: 'Remove the head for me', hidden: S.head.removed, primary: true, onClick: () => P.removeHeadForMe() },
-      { label: 'Measure the head', hidden: !!S.head.measured, onClick: () => { S.head.measured = Math.round(P.headR * 2000); P.note('head', 'info', `Head gauge: ${S.head.measured} mm. Start reaming about ${S.head.measured - 4} mm; expect a cup near ${P.plan.cup} mm.`); } },
-      ...recutBtn()] }],
+      ...recutBtn()] }, ...headControls()],
     onTool: (it, d) => {
       if (it.id === 'corkscrew') P.corkscrew(it, d);
-      if (it.id === 'headgauge') P.gauge(it, d);
       if (toolOn(it, BLADES) && P.cutTeres(tipB(d))) P.pulseHeld(it, 0.5, 60);
     },
     toolLines: (it) => {
@@ -266,7 +274,7 @@ export function STEPS(P) {
       return [`Depth ${mm(c.depth || 0)} mm (12 mm or more)`, c.offC != null ? `${mm(c.offC)} mm off centre · ${(c.offAx || 0).toFixed(0)}° off the neck axis` : 'Put the tip on the centre of the cut'];
     },
     canNext: () => S.head.removed, blockMsg: 'Remove the femoral head first.',
-    reset: () => { Object.assign(S.head, { removed: false, measured: 0 }); P.cork = null; if (P.frag) P.frag.held = null; },
+    reset: () => { Object.assign(S.head, { removed: false, measured: 0, tries: {} }); P.cork = null; if (P.frag) P.frag.held = null; P.specimenReset(); },
   });
 
   // 10 ---------------------------------------------------------------

@@ -57,6 +57,8 @@ export const HAND = {
   onTool(it, d) {
     const st = this.steps[this.cur]; if (st && st.onTool) st.onTool(it, d);
     if (it.id === 'saw') this.sawFrame(it, d);
+    if (it.id === 'headgauge') this.gauge(it, d); // the gauge in your hand, the head anywhere
+    else if (it.id === 'femhead' && !this.app.instruments.byId.headgauge.held) this.gauge(this.app.instruments.byId.headgauge, d); // the head in your hand, the gauge on the tray
   },
   // a mallet blow on an instrument
   // a mallet blow on an instrument: a knock you hear (its note rises as the instrument seats) and feel in both hands
@@ -68,7 +70,7 @@ export const HAND = {
     const snd = this.app.sound; if (snd) { snd.strike(it, r && r.pitch !== undefined ? r.pitch : 0.45, { gain: r && r.miss ? 0.5 : 1 }); if (r && r.crack) setTimeout(() => snd.play('crack'), 60); }
     else this.pulseHeld(it, 0.9, 50);
   },
-  toolLines(it) { const st = this.steps[this.cur]; return st && st.toolLines ? st.toolLines(it) : null; },
+  toolLines(it) { if (it.id === 'headgauge' || it.id === 'femhead') return this.gaugeLines(); const st = this.steps[this.cur]; return st && st.toolLines ? st.toolLines(it) : null; },
   // an instrument let go of (tip in body frame) or picked up
   onDrop(it, tipB) { const st = this.steps[this.cur]; if (st && st.onDrop) st.onDrop(it, tipB); },
   onPick(it) { const st = this.steps[this.cur]; if (st && st.onPick) st.onPick(it); if (it.kind === 'hohmann' || it.kind === 'pin') this.unseatRetractor(it); },

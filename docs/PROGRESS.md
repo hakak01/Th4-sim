@@ -68,6 +68,19 @@
   and are added to `Procedure.prototype` / `HAND` as before. Checked: ESLint finds no undefined names; in a headless
   browser the page loads with no script errors, `Procedure.prototype` has the same 264 methods with the same code, and
   a run through all 22 steps with the panel buttons gives the same final case state and feedback as before the split.
+- Practise one step (js/stepstart.js): Menu > "Practise one step" – choose any of the 22 steps and press "Start at this
+  step: Practice" or "…: Test". A new case opens at that step; every earlier step is done for you to the plan, using
+  each step's own panel action, so the skin, fat, fascia, rotators, capsule, bones, leg position and case state are
+  what a perfect run gives. Ideal choices: landmarks and incision as "for me"; internal rotation 25° for the rotator
+  release, tendons tagged; capsule cut from the posterior-superior rim to the neck base and tagged; neck cut at the
+  template level and angle; head removed and measured; retractors, labrum and fossa; reaming in 2 mm steps up to
+  2 mm under the template cup, at the target angles, medialised to the floor (the centre nearest the plan that leaves
+  a safe floor and walls and ≥ 70% bone cover); template cup; liner; box chisel and canal; broaching up to the
+  template size at the target anteversion; calcar planed only if the broach sits below the cut; best trial neck and
+  head, reduced and tested; final implants; repair and closure. The report notes "Case started at step N".
+  URL form: `?new&mode=practice&start=<step id>`. Saved and restored like any case.
+  Tested headless: starting at each of steps 2–22 gives "good" for every earlier step (no warnings) with CORAIL; a
+  start at step 22 has no warnings with all five systems; a saved case restores at the same step; no script errors.
 
 - Session 2026-12-05 (branch ccr-166f8ca1-0iy8tq), from user feedback after VR use:
   - VR tags: the instrument readout, touch name and leg tag no longer sit over the hand; they float in a row above
@@ -116,6 +129,8 @@
 - Only one canal-finder hole is shown: a redirect replaces the drawn hole with the new track. The box removes bone from
   4 mm above its entry down; on a steeply sloping part of the cut the box corners may leave a small ledge.
 - Box chisel and canal finder locks tested headless only (simulated hand).
+- "Practise one step" is in the page menu only, not yet in the VR wrist menu (choose the step before entering VR).
+  The ideal capsule line and reaming centre were tuned on this one anatomy model.
 
 - All of the 2026-12-05 changes were tested headless only; still to check on a Quest 3: tag row above the wound,
   feel of the bone stop and the reaming speed, two-hand reamer, angle tag size and place, head gauge in the hand.
@@ -146,6 +161,7 @@
 - Optional: give the broach and the final stem the same hold as the box chisel and canal finder (steady aim at the first
   blow, then held in the track). The broach already follows the prepared track within about 2° (trackAngles in hand.js),
   but its first position still comes from the raw hand pose at the first blow.
+- Optional: "Practise one step" in the VR wrist menu.
 - Optional: draw every canal-finder track, not only the last one, so a redirect shows the old hole too.
 
 Teaching model only. Not for clinical decisions. Product names belong to their owners (see CREDITS.txt).

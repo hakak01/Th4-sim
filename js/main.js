@@ -16,6 +16,7 @@ import { Labels } from './labels.js';
 import { Sound } from './sound.js';
 import { Inspector, BodyView } from './inspect.js';
 import { Passthrough } from './passthrough.js';
+import { StepStart } from './stepstart.js';
 import { Shot } from './shot.js';
 
 const $ = (id) => document.getElementById(id);
@@ -96,9 +97,11 @@ async function start() {
   app.labels = new Labels(app);
   app.inspect = new Inspector(app);
   app.body = new BodyView(app);
+  app.stepStart = new StepStart(app);
   app.proc.go(0);
   app.structs.apply();
   const ses = app.session;
+  if (ses.startAt) app.stepStart.run(ses.startAt); // "Start at a step": earlier steps done to the plan
   if (!ses.testRun && !ses.fresh) {
     ses.showMenu(true);
     if (!ses.saved) { document.getElementById('mContinue').textContent = 'Start a practice case'; document.getElementById('mContinue').hidden = false; }

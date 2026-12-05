@@ -30,6 +30,7 @@ Each step has a goal, instruments, what to do in VR and on a computer, common er
 - "Show ideal": a green ghost of the correct position with target numbers.
 - "How to fix" and "Fix it here": go back to the step that caused a problem, fix it, return.
 - Stability testing: impingement and dislocation angles, anterior and posterior.
+- Practise one step: start a new case at any step, with every earlier step done ideally (to the plan).
 - Simulated AP pelvis X-ray: leg length, offset, cup inclination and anteversion, stem alignment.
 - Case report with errors, warnings and restarts. Cases are saved and can be continued.
 

@@ -15,6 +15,7 @@ Start: `index.html` → `js/main.js`. Hosted as static files (`netlify.toml`, `_
 - `proc.js` – the case: state, step flow, checks and feedback (`Procedure`).
 - `steps.js` – the 22 steps: goal, instruments, VR and computer actions, errors, checks.
 - `hand.js` – what each instrument does when used by hand, with a panel backup for computer use.
+- `femtrack.js` – box chisel and canal finder by hand: aim from the steady hand, entry on the bone surface, held in their track.
 - `fixes.js` – "Show ideal" ghosts, "How to fix", "Fix it here", salvage options in test mode.
 - `implants.js` – stem, cup, reamer, saw and other meshes; femoral canal fit model.
 - `systems.js` – implant systems (CORAIL/PINNACLE, ACCOLADE II/TRIDENT II, POLARSTEM/R3, LATITUD, generic) with sources.

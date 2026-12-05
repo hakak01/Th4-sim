@@ -49,6 +49,18 @@
   Tested headless: a simulated hand shaking ±5 mm / ±6° every frame kept the blade exactly in the plane (0.0 mm,
   0.0°) through one continuous cut that finished at the aimed level and angle; full CORAIL case runs clean.
   The lock ends when the saw is put down (instruments.js drop).
+- Box chisel and canal finder by hand (VR), js/femtrack.js: they start from your position and direction, then the bone
+  holds them. Aim = the average of your hand over the last 0.25 s, so a shake or the jolt of the mallet blow does not
+  tilt it. Entry = where that aim line meets bone (a chisel tip pushed into the bone or held up to 10 mm short still
+  starts at the surface; the canal finder starts where its tip first meets bone that is still there, e.g. the floor
+  of the box cut). After the first blow the chisel only goes in and out along its track (as before). After the first
+  touch the canal finder is held in its track too: only its depth follows the hand, so the hole cannot bend. Draw it
+  15 mm back out to free it; back in the same track (within 6°) carries on, a new direction from the same entry
+  redirects (the new track replaces the old one; a perforation stays recorded).
+  Tested headless with a simulated hand: first blow jolted 4 mm / 8° → box entry 0.2 mm and 0.3° from the steady aim;
+  then ±5 mm / ±6° shaking every frame between 4 blows → chisel and box moved 0.000 mm / 0.000°. Canal finder pushed
+  in 100 mm with the same shaking → entry 1 mm from the box floor point, direction 0.1° from the aim, hole and finder
+  0.000 mm off the track; withdraw frees it, redirect works. Panel buttons unchanged.
 
 ## Known limits
 - Knee bends about one fixed axis: around 120° flexion there is a small gap between tibia and condyles.
@@ -64,6 +76,9 @@
 - In this canal-fit model a press-fit stem grips 30–60 mm below the lesser trochanter, so a lower or higher cut
   does not by itself move a collarless stem: the leg changes through the stem size you choose to reach the cut
   (and through the collar on a collared stem). The saw lock is tested headless with a simulated shaking hand only.
+- Only one canal-finder hole is shown: a redirect replaces the drawn hole with the new track. The box removes bone from
+  4 mm above its entry down; on a steeply sloping part of the cut the box corners may leave a small ledge.
+- Box chisel and canal finder locks tested headless only (simulated hand).
 
 ## Still estimated ("approx." in the menu)
 - Stem width and thickness for every brand (shared canal-fit model).
@@ -82,5 +97,7 @@
   for traction may straighten the knee before traction is felt; the guide says to use two hands.
 - Optional: drag the leg with the mouse on a computer (left-drag on the leg would then not turn the camera).
 - Check the saw lock on Quest 3: does the blade feel held in the cut; are 3 cm / 25° good release limits?
+- Check the box chisel and canal finder on Quest 3: is 0.25 s of averaging right; is 15 mm a good pull-back to free
+  the canal finder.
 
 Teaching model only. Not for clinical decisions. Product names belong to their owners (see CREDITS.txt).

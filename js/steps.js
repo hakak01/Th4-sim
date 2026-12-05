@@ -407,7 +407,7 @@ export function STEPS(P) {
     id: 'box', title: 'Box chisel', eyebrow: 'Femur', view: FEM_VIEW(0.36),
     text: 'Remove the lateral neck remnant at the piriformis fossa with the box chisel, against the greater trochanter and in line with the femoral shaft. A medial start pushes every later instrument into varus.',
     instruments: ['Box chisel', 'Mallet'],
-    hand: 'Put the chisel on the lateral part of the cut neck, against the trochanter, in line with the shaft: the green line is the canal axis, the line from your chisel turns orange or red when it is off-axis, and a see-through stem shows where the stem would end up. Hold the chisel with one hand and swing the mallet onto its end with the other (or press the trigger on the mallet hand, or B / Y): each blow drives it 2–4 mm deeper. At about 20 mm, draw it straight back out: the box of bone comes out inside it. You can also let go of the chisel in the bone and strike it there.',
+    hand: 'Put the chisel on the lateral part of the cut neck, against the trochanter, in line with the shaft: the green line is the canal axis, the line from your chisel turns orange or red when it is off-axis, and a see-through stem shows where the stem would end up. Hold the chisel with one hand and swing the mallet onto its end with the other (or press the trigger on the mallet hand, or B / Y): each blow drives it 2–4 mm deeper. The first blow starts the box where your chisel line meets the bone, in the direction you held it; from then on the bone holds the chisel in that track, so a shaking hand cannot move or tilt it. At about 20 mm, draw it straight back out: the box of bone comes out inside it. You can also let go of the chisel in the bone and strike it there.',
     how: 'Press "Use the box chisel".',
     errors: [['Entry too medial', 'The stem follows it into varus: start at the piriformis fossa, against the trochanter.'], ['Chisel tilted into varus', 'Line it up with the femoral shaft and the knee.'], ['Too deep', 'It undermines the trochanter and can fracture it: 2 cm is enough.']],
     controls: () => [{ type: 'buttons', items: [{ label: 'Use the box chisel', primary: !S.box.done, onClick: () => P.boxForMe() }] }],
@@ -425,14 +425,14 @@ export function STEPS(P) {
     id: 'canal', title: 'Open the canal', eyebrow: 'Femur', view: FEM_VIEW(0.36),
     text: 'Open the medullary canal with the canal finder through the box cut, aiming down the femoral shaft toward the knee. It should drop into the canal without force; resistance means you are against the cortex.',
     instruments: ['Canal finder (T-handle awl)'],
-    hand: 'Start in the box cut and push the canal finder down along the shaft, aiming at the knee.',
+    hand: 'Start in the box cut and push the canal finder down along the shaft, aiming at the knee. Where the tip first meets bone is the entry, in the direction you hold it; from then on it only slides in and out along that track, so a shaking hand cannot bend the hole. Draw it 15 mm back out to free it and redirect.',
     how: 'Press "Open the canal".',
     errors: [['Varus entry', 'Starting medially sends the awl into the lateral cortex: start laterally.'], ['Cortical perforation', 'Stop, withdraw and redirect along the canal; check with an X-ray.']],
     controls: () => [{ type: 'buttons', items: [{ label: 'Open the canal', primary: !S.canal.done, onClick: () => P.canalForMe() }] }],
     onTool: (it, d) => { if (it.id === 'awl') P.awlFrame(it, d); },
-    toolLines: (it) => it.id === 'awl' && S.canal.entry ? [`Depth ${mm(S.canal.depth || 0)} mm (aim 60+)`] : null,
+    toolLines: (it) => it.id === 'awl' ? P.awlLines() : null,
     canNext: () => S.canal.done, blockMsg: 'Open the canal first.',
-    reset: () => { Object.assign(S.canal, { entry: null, tip: null, depth: 0, done: false, perf: false }); for (const U of [P.mat('femur'), P.faceMat.userData.U]) U.uCylOn.value = 0; },
+    reset: () => { P.awlLock = null; Object.assign(S.canal, { entry: null, tip: null, depth: 0, dir: null, done: false, perf: false }); for (const U of [P.mat('femur'), P.faceMat.userData.U]) U.uCylOn.value = 0; },
   });
 
   // 17 ---------------------------------------------------------------

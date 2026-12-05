@@ -32,7 +32,7 @@ export function STEPS(P) {
       { label: 'Random head size', onClick: () => { let v; do { v = 40 + Math.round(Math.random() * 36) / 2; } while (Math.abs(v - P.headTrueD()) < 1.5); P.setPracticeHead(v); app.ui.render(); } },
       { label: 'Real head size', hidden: !S.head.practiceD, onClick: () => { P.setPracticeHead(0); app.ui.render(); } }] },
   ];
-  const angleBtn = () => ({ label: P.showAngles() ? 'Hide angles on the instruments (VR)' : 'Show angles on the instruments (VR)', onClick: () => { P.toggleAngles(); app.ui.render(); app.vr && app.vr.drawWrist(); } });
+  const angleBtn = () => ({ label: P.showAngles() ? 'Hide angles and angle lines' : 'Show angles and angle lines', onClick: () => { P.toggleAngles(); app.ui.render(); app.vr && app.vr.drawWrist(); } });
   const recutBtn = () => P.lateRecut && P.lateRecut() ? [{ label: `Re-cut the neck 2 mm lower (now ${mm(S.neck.level)} mm)`, onClick: () => P.recutNeck(S.neck.level - 0.002) }] : [];
   const POST_VIEW = (dist = 0.4) => ({ zone: 'post', mask: LAYER.abductors | LAYER.muscle | LAYER.vessel, dir: [-0.62, 0.78, 0.04], ab: [0.034, 0.026, 0.012], cam: 'post', dist });
   const steps = [];

@@ -112,6 +112,18 @@
   Tested headless (simulated hands): reamer pushed 30 mm past the bone without power stops at the surface; running,
   it advances about 0.7–1 mm/s; cup stops on bone; head on tray, gauge passes/stops, save and restore keep the head.
 
+- Angles on the reamer and cup introducer (2026-12-05, from user feedback):
+  - Bigger angle panel in VR (js/acetaim.js drawAimTag): 22 cm wide (was 12 cm), "Bed" and "Sagittal" angles in large
+    numbers (blue and orange, the colours of their lines), then the cup inclination / anteversion and the target.
+  - Ghost lines (js/aimghost.js), drawn over the tissue from the centre of the reamer dome or the cup: the instrument
+    line run on past the handle (white), the long axis of the bed toward the foot (grey dashed, the 0° line), the
+    instrument seen from the foot with its arc and number ("Bed", blue), seen from above with its arc and number
+    ("Sag", orange), and the planned cup line (green dashed, "Target"). In VR they follow the instrument in the hand; on
+    a computer they sit on the reamer or cup set with the sliders (reaming and cup steps). Wrist menu "Angles" and the
+    step card button "Hide angles and angle lines" hide both.
+  Tested headless: no script errors; lines and numbers shown on the reaming and cup steps (computer), panel and lines
+  shown with a simulated VR hand and hidden 0.12 s after it lets go.
+
 ## Known limits
 - Knee bends about one fixed axis: around 120° flexion there is a small gap between tibia and condyles.
 - Patella ratio 0.7 x knee angle is an estimate, not from a measured study.
@@ -134,6 +146,8 @@
 
 - All of the 2026-12-05 changes were tested headless only; still to check on a Quest 3: tag row above the wound,
   feel of the bone stop and the reaming speed, two-hand reamer, angle tag size and place, head gauge in the hand.
+- Angle panel size and ghost lines tested headless only; to check on a Quest 3 that they are easy to read and do not
+  hide the wound.
 - The two-hand hold steers the line only; the hand on the handle still sets where the reamer is.
 - The removed head can show a tiny sliver of cut face at its edge (cut faces are limited to spheres round the piece).
 - In the headless test browser, a page screenshot hangs once any instrument is picked up (also before these

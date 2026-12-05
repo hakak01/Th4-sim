@@ -7,6 +7,7 @@ import { FEMTRACK } from './femtrack.js';
 import { FIX } from './fixes.js';
 import { HEAD } from './head.js';
 import { ACETAIM } from './acetaim.js';
+import { AIMGHOST } from './aimghost.js';
 import { PLAN } from './proc-plan.js';
 import { VIEW } from './proc-view.js';
 import { INCISE } from './proc-incise.js';
@@ -243,4 +244,4 @@ Object.assign(Procedure.prototype, PLAN, VIEW, INCISE, RELEASE, NECK, ACET, FEMU
 Object.assign(Procedure.prototype, HAND);
 Object.assign(Procedure.prototype, FEMTRACK);
 Object.assign(Procedure.prototype, FIX);
-Object.assign(Procedure.prototype, HEAD, ACETAIM);
+Object.assign(Procedure.prototype, HEAD, ACETAIM, AIMGHOST);

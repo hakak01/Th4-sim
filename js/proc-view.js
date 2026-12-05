@@ -25,7 +25,7 @@ export const VIEW = {
     // femur: the wound follows the delivered femur and the retractors part every layer down to the neck
     this.setAnchor(this.anchorWanted(st)); G.uZoneSup.value = this.zoneSupWanted(v); G.uZoneSkin.value = 1;
     if (v.zone) this.updateZone();
-    if (this.walls) this.walls.visible = !!this.S.incision && !this.S.closed.skin && this.app.ui?.view === 'patient' && !this.deepField(); // when every layer is held apart the fat walls are not drawn
+    if (this.walls) this.walls.visible = !!this.S.incision && !this.S.closed.skin && this.app.ui?.view === 'patient' && !this.deepField() && !(this.app.structs && this.app.structs.get('fat').hidden); // when every layer is held apart the fat walls are not drawn; fat hidden in Structures stays hidden
     if (moveCam && v.cam && this.app.focus) {
       const c = this.zoneCentre(v.cam);
       const dir = this.viewDir(v);

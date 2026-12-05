@@ -18,6 +18,8 @@ uniform vec3 uSrc; uniform float uDetY; uniform vec4 uField; // xmin,xmax,zmin,z
 uniform mat4 uFemInv;          // body -> right femur rest
 uniform float uLTz;
 uniform float uNeckOn; uniform vec3 uNeckP; uniform vec3 uNeckN; uniform vec3 uNeck2P; uniform vec3 uNeck2N;
+uniform int uNkN; uniform vec3 uNkP[3]; uniform vec3 uNkNr[3]; // earlier, higher neck cuts
+bool nkAbove(vec3 q){ for(int i=0;i<3;i++){ if(i>=uNkN) break; if(dot(q-uNkP[i],uNkNr[i])>0.) return true; } return false; }
 uniform float uCavOn; uniform mat4 uCavM; uniform vec4 uCavA; uniform vec4 uCavB;
 uniform float uStemOn; uniform vec3 uHeadC; uniform float uHeadR; // head centre in body frame
 uniform vec3 uNeckBase; uniform vec3 uNeckDir; uniform float uNeckLen; // femur rest
@@ -51,7 +53,7 @@ void main(){
     if(sh<0. && !reamed(p)) mu+= sh>-0.0019?MU_CORT:MU_CANC;
     if(shl<0.) mu+= shl>-0.0019?MU_CORT:MU_CANC;
     if(ss<0.) mu+= ss>-0.0013?MU_CORT:MU_CANC;
-    bool cut=(uNeckOn>0.5 && dot(q-uNeckP,uNeckN)>0. && dot(q-uNeck2P,uNeck2N)>0.);
+    bool cut=(uNeckOn>0.5 && dot(q-uNeck2P,uNeck2N)>0. && (dot(q-uNeckP,uNeckN)>0. || nkAbove(q)));
     float stem=1.;
     if(uCavOn>0.5) stem=stemSdf((uCavM*vec4(q,1.)).xyz,uCavA,uCavB);
     if(sf<0. && !cut && stem>0.) mu+= sf>-femCortex(q.z)?MU_CORT:MU_CANC;
@@ -93,6 +95,7 @@ export class XRay {
       qStep: { value: v.hip.step },
       uSrc: { value: new THREE.Vector3(0, -0.95, 0.835) }, uDetY: { value: 0.22 }, uField: { value: new THREE.Vector4(-0.235, 0.235, 1.07, 0.60) },
       uFemInv: { value: new THREE.Matrix4() }, uLTz: { value: app.assets.L.LT[2] },
+      uNkN: { value: 0 }, uNkP: { value: [0, 1, 2].map(() => new THREE.Vector3()) }, uNkNr: { value: [0, 1, 2].map(() => new THREE.Vector3(0, 0, 1)) },
       uNeckOn: { value: 0 }, uNeckP: { value: new THREE.Vector3() }, uNeckN: { value: new THREE.Vector3() }, uNeck2P: { value: new THREE.Vector3() }, uNeck2N: { value: new THREE.Vector3(1, 0, 0) },
       uCavOn: { value: 0 }, uCavM: { value: new THREE.Matrix4() }, uCavA: { value: new THREE.Vector4() }, uCavB: { value: new THREE.Vector4() },
       uStemOn: { value: 0 }, uHeadC: { value: new THREE.Vector3() }, uHeadR: { value: 0.016 },
@@ -122,7 +125,7 @@ export class XRay {
     rig.headF.copy(sav.headF); rig.joint.copy(sav.joint); rig.shift.copy(sav.shift);
     U.uFemInv.value.copy(M.clone().invert());
     U.uNeckOn.value = post ? 1 : 0;
-    if (post) { const np = P.neckPlane(); U.uNeckP.value.copy(np.p); U.uNeckN.value.copy(np.n); U.uNeck2P.value.copy(np.sp); U.uNeck2N.value.copy(np.sn); }
+    if (post) { const np = P.neckPlane(); U.uNeckP.value.copy(np.p); U.uNeckN.value.copy(np.n); U.uNeck2P.value.copy(np.sp); U.uNeck2N.value.copy(np.sn); const pv = P.prevCuts ? P.prevCuts().slice(0, 3) : []; U.uNkN.value = pv.length; pv.forEach((k, i) => { U.uNkP.value[i].copy(k.p); U.uNkNr.value[i].copy(k.n); }); }
     const hasStem = post && S.broach.done;
     U.uCavOn.value = hasStem ? 1 : 0; U.uStemOn.value = hasStem && S.trial.reduced ? 1 : 0;
     if (hasStem) {

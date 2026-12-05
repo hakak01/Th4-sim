@@ -21,6 +21,19 @@ export function STEPS(P) {
   const toolOn = (it, ids) => ids.includes(it.id);
   const ACET_VIEW = () => { const n = S.acet.exposure || 0; return { zone: 'acet', dir: [-0.74, 0.32, -0.55], ab: [0.03 + 0.004 * n, 0.024 + 0.004 * n, 0.012], cam: 'acet', dist: 0.36 }; };
   const FEM_VIEW = (dist = 0.38) => ({ zone: 'femur', dir: [-0.55, 0.8, 0.2], ab: [0.04, 0.03, 0.03], cam: 'femur', dist });
+  // after the head is out, the neck can be cut again lower (with the saw by hand, or this button) to shorten the leg
+  // the removed head: pass it through the gauge holes (panel backup), and a practice head of another size
+  const HOLES = [40, 42, 44, 46, 48, 50, 52, 54, 56, 58];
+  const headControls = () => [
+    ...(S.head.removed ? [{ type: 'choice', label: 'Pass the head through the hole (mm)', options: HOLES.map(String), get: () => HOLES.indexOf(P._lastHole), set: (i) => { P._lastHole = HOLES[i]; P.tryHole(HOLES[i], 'panel'); } },
+      { type: 'readout', items: [{ label: 'Head size (gauge)', value: S.head.measured ? `${S.head.measured} mm` : 'not measured yet' }] }] : []),
+    { type: 'slider', id: 'pracHead', label: 'Practice: head size', min: 40, max: 58, step: 0.5, unit: 'mm', get: () => P.headTrueD(), set: (v) => P.setPracticeHead(v, true) },
+    { type: 'buttons', items: [
+      { label: 'Random head size', onClick: () => { let v; do { v = 40 + Math.round(Math.random() * 36) / 2; } while (Math.abs(v - P.headTrueD()) < 1.5); P.setPracticeHead(v); app.ui.render(); } },
+      { label: 'Real head size', hidden: !S.head.practiceD, onClick: () => { P.setPracticeHead(0); app.ui.render(); } }] },
+  ];
+  const angleBtn = () => ({ label: P.showAngles() ? 'Hide angles on the instruments (VR)' : 'Show angles on the instruments (VR)', onClick: () => { P.toggleAngles(); app.ui.render(); app.vr && app.vr.drawWrist(); } });
+  const recutBtn = () => P.lateRecut && P.lateRecut() ? [{ label: `Re-cut the neck 2 mm lower (now ${mm(S.neck.level)} mm)`, onClick: () => P.recutNeck(S.neck.level - 0.002) }] : [];
   const POST_VIEW = (dist = 0.4) => ({ zone: 'post', mask: LAYER.abductors | LAYER.muscle | LAYER.vessel, dir: [-0.62, 0.78, 0.04], ab: [0.034, 0.026, 0.012], cam: 'post', dist });
   const steps = [];
   // open, close or remove the Charnley from the step card (in VR: grab a blade and move it)
@@ -212,7 +225,7 @@ export function STEPS(P) {
     id: 'neck', title: 'Femoral neck osteotomy', eyebrow: 'Femur', view: FEM_VIEW(0.36),
     text: () => `Mark the cut with the neck guide: ${mm(S.targets.neckLevel)} mm above the lesser trochanter (your target; template ${mm(P.plan.cutLevel)} mm), running up to the saddle where the neck meets the greater trochanter – about ${P.plan.cutAngle}° to the shaft for this femur. Protect the soft tissues with retractors, cut in one plane, then cut down the medial wall of the trochanter without notching it.`,
     instruments: ['Neck cut guide', sawName('Oscillating saw'), 'Hohmann retractors'],
-    hand: 'Hold the neck guide flat on the back of the neck, its edge on your cut line, and pull the trigger (hand tracking: hold it still for a second) to mark the line. Put a Hohmann behind the neck. Take the saw: the trigger runs it (hand tracking: it runs when the blade touches bone). Cut along the line in one plane until the neck is through.',
+    hand: 'Hold the neck guide flat on the back of the neck, its edge on your cut line, and pull the trigger (hand tracking: hold it still for a second) to mark the line. Put a Hohmann behind the neck. Take the saw: the trigger runs it (hand tracking: it runs when the blade touches bone). Cut along the line in one plane until the neck is through. A bright teal line on the bone shows where the blade will cut; each pass leaves a red saw mark. You can cut in two limbs: a vertical cut down from the saddle and an oblique cut (e.g. 45°) up to meet it. Later, once the head is out, you can cut again lower to shorten the leg.',
     how: 'Set the level and angle, check the blade position on the neck, then cut.',
     errors: [['Cut too high', 'Calcar left above the stem shoulder impinges, or a collared stem sits proud and lengthens the leg: recut lower.'], ['Cut too low', 'You lose calcar support: a longer neck or a calcar-replacing stem may be needed.'], ['Saw into the greater trochanter', 'Stop at the saddle; finish the lateral part with the vertical cut.'], ['Cut tilted front-to-back', 'Keep the saw perpendicular to the neck in both planes.'], ['Incomplete cut', 'Do not lever the head off: complete the cut, or the calcar can crack.']],
     controls: () => [
@@ -234,8 +247,8 @@ export function STEPS(P) {
     },
     canNext: () => S.neck.done, blockMsg: 'Cut the femoral neck first.',
     reset: () => {
-      Object.assign(S.neck, { done: false, hand: null, vertHand: null, complete: 0, useHand: false, mark: null }); P._protWarned = false; P.sawPass = null;
-      const U = P.mat('femur'); U.uNeckOn.value = 0; U.uKerfOn.value = 0; P.face.visible = false; P.face2.visible = false;
+      Object.assign(S.neck, { done: false, hand: null, vertHand: null, complete: 0, useHand: false, mark: null, prev: [], kerfs: [] }); P._protWarned = false; P.sawPass = null; P._oblPass = null;
+      const U = P.mat('femur'); U.uNeckOn.value = 0; U.uKerfN.value = 0; U.uNkN.value = 0; P.face.visible = false; P.face2.visible = false; for (const f of P.prevFaces || []) f.visible = false;
       if (P.frag) { app.anat.group.remove(P.frag.mesh); app.patient.remove(P.frag.faces); P.frag = null; }
       Object.assign(S.head, { cut: false, removed: false, measured: 0 }); P.cork = null;
     },
@@ -246,16 +259,15 @@ export function STEPS(P) {
     id: 'head', title: 'Remove the femoral head', eyebrow: 'Femur', view: FEM_VIEW(0.36),
     text: 'Screw the corkscrew into the centre of the cut surface, along the axis of the neck, and twist the head out. Divide the ligamentum teres if it is still attached. A bone skid under the head levers it out without tearing the soft tissues. Measure the head: it predicts the cup size.',
     instruments: ['Corkscrew', 'Bone skids', 'Scalpel', 'Head gauge'],
-    hand: 'Push the corkscrew into the middle of the cut neck, in line with the neck, and twist your wrist to screw it in (controllers: or hold the trigger). Then pull it out: the head comes with it. Touch the removed head with the head gauge.',
+    hand: 'Push the corkscrew into the middle of the cut neck, in line with the neck, and twist your wrist to screw it in (controllers: or hold the trigger). Then pull it out: the head comes with it. Take the head off the corkscrew with your other hand (or put the corkscrew on the tray: the head is left there). Pass the head through the holes of the head gauge: its size is the smallest hole it goes through. If the neck is too long, cut it again lower with the saw.',
     how: 'Use the buttons: divide the ligamentum teres if needed, remove the head, measure it.',
     errors: [['Corkscrew off centre', 'It spins in the head or cuts out: start in the centre of the cut surface.'], ['Not deep enough', 'It pulls out of soft bone: screw in at least 2 cm.'], ['Incomplete neck cut', 'The head will not move: finish the cut with the saw instead of levering.'], ['Ligamentum teres intact', 'It tethers the head: divide it with a long knife.']],
     controls: () => [{ type: 'buttons', items: [
       { label: 'Divide ligamentum teres', hidden: !(S.head.teresIntact && !S.head.teresCut), onClick: () => { S.head.teresCut = true; P.updateTeres(); P.note('head', 'good', 'Ligamentum teres divided.'); } },
       { label: 'Remove the head for me', hidden: S.head.removed, primary: true, onClick: () => P.removeHeadForMe() },
-      { label: 'Measure the head', hidden: !!S.head.measured, onClick: () => { S.head.measured = Math.round(P.headR * 2000); P.note('head', 'info', `Head gauge: ${S.head.measured} mm. Start reaming about ${S.head.measured - 4} mm; expect a cup near ${P.plan.cup} mm.`); } }] }],
+      ...recutBtn()] }, ...headControls()],
     onTool: (it, d) => {
       if (it.id === 'corkscrew') P.corkscrew(it, d);
-      if (it.id === 'headgauge') P.gauge(it, d);
       if (toolOn(it, BLADES) && P.cutTeres(tipB(d))) P.pulseHeld(it, 0.5, 60);
     },
     toolLines: (it) => {
@@ -263,7 +275,7 @@ export function STEPS(P) {
       return [`Depth ${mm(c.depth || 0)} mm (12 mm or more)`, c.offC != null ? `${mm(c.offC)} mm off centre · ${(c.offAx || 0).toFixed(0)}° off the neck axis` : 'Put the tip on the centre of the cut'];
     },
     canNext: () => S.head.removed, blockMsg: 'Remove the femoral head first.',
-    reset: () => { Object.assign(S.head, { removed: false, measured: 0 }); P.cork = null; if (P.frag) P.frag.held = null; },
+    reset: () => { Object.assign(S.head, { removed: false, measured: 0, tries: {} }); P.cork = null; if (P.frag) P.frag.held = null; P.specimenReset(); },
   });
 
   // 10 ---------------------------------------------------------------
@@ -307,7 +319,7 @@ export function STEPS(P) {
     id: 'ream', title: 'Ream the acetabulum', eyebrow: 'Acetabulum', view: () => ({ ...ACET_VIEW(), dist: 0.3 }),
     text: () => `Start with a reamer about 4–6 mm smaller than the head and medialise toward the floor of the fossa, then ream up 2 mm at a time in the final cup orientation (target ${S.targets.incl}° inclination, ${S.targets.antev}° anteversion). Stop at bleeding subchondral bone with intact anterior and posterior walls. Template: ${P.plan.cup} mm.`,
     instruments: [`${instName('reamer', 'Acetabular reamers')} (${cupRange()[0]}–${cupRange()[1]} mm)`, branded() ? 'Reamer driver (Stryker System 8)' : 'Power driver'],
-    hand: 'Hold the reamer handle, put the dome in the acetabulum and pull the trigger (hand tracking: it runs while it touches bone). Push toward the floor first, then ream in your cup direction. The panel button asks the nurse for the next size.',
+    hand: 'Hold the reamer handle and trigger in one hand and close the other hand on the shaft to steer it (left hand over the shaft, right hand on the trigger). Put the dome in the acetabulum and pull the trigger (hand tracking: it runs while it touches bone). The bone stops the reamer: running, it cuts in slowly, so keep a steady push toward the floor first, then ream in your cup direction. The angles over the reamer (to the bed and in the sagittal plane) can be hidden from the wrist menu. The panel button asks the nurse for the next size.',
     how: 'Choose the reamer size, depth and orientation, then ream. Each ream removes bone you cannot put back.',
     errors: [['Medial wall breached', 'Stop medialising: the cup can migrate into the pelvis; graft the defect and use screws.'], ['Eccentric (superior or posterior) reaming', 'You thin one wall: re-centre the reamer on the floor and the transverse ligament.'], ['Anterior or posterior wall reamed away', 'Rim support is lost: accept a smaller cup or add screws; avoid more reaming that way.'], ['Jumping sizes', 'Go up 2 mm at a time so you can see where bone is being removed.']],
     controls: () => [
@@ -317,7 +329,7 @@ export function STEPS(P) {
       { type: 'slider', id: 'rsup', label: 'Superior shift', min: -6, max: 10, step: 1, unit: 'mm', get: () => S.ream.sup * 1000, set: (v) => { S.ream.sup = v / 1000; P.placeReamer(); } },
       { type: 'slider', id: 'ri', label: 'Inclination', min: 20, max: 70, step: 1, unit: '°', get: () => S.ream.incl, set: (v) => { S.ream.incl = v; P.placeReamer(); } },
       { type: 'slider', id: 'ra', label: 'Anteversion', min: -10, max: 40, step: 1, unit: '°', get: () => S.ream.antev, set: (v) => { S.ream.antev = v; P.placeReamer(); } },
-      { type: 'buttons', items: [{ label: 'Ream', primary: true, onClick: () => P.doReam() }, { label: 'Undo last', onClick: () => P.undoReam() }] },
+      { type: 'buttons', items: [{ label: 'Ream', primary: true, onClick: () => P.doReam() }, { label: 'Undo last', onClick: () => P.undoReam() }, angleBtn()] },
     ],
     enter: () => { if (!P.restoring) P.animatePose({ flex: 30, add: 0, rot: 30, knee: 60, shift: ACET_SHIFT.clone() }, 0.6); if (!(app.vr && app.vr.active)) P.placeReamer(); },
     onTool: (it, d) => { if (it.id === 'reamer') P.reamFrame(it, d); },
@@ -335,7 +347,7 @@ export function STEPS(P) {
     id: 'cup', title: 'Insert the cup', eyebrow: 'Acetabulum', view: () => ({ ...ACET_VIEW(), dist: 0.32 }),
     text: () => `Impact a press-fit cup 1–2 mm larger than the last reamer. Aim for ${S.targets.incl} ± ${S.targets.tol}° inclination and ${S.targets.antev} ± ${S.targets.tol}° anteversion relative to the pelvis, checking against the transverse ligament and the rim, not only the table. The ±10° range is Lewinnek's "safe zone" (JBJS Am 1978) – a guide, not a guarantee. Screws, if needed, go in the posterior quadrants only (Wasielewski quadrants, JBJS Am 1990).`,
     instruments: [`${instName('introducer', 'Cup introducer')} with alignment guide`, ...(branded() ? [`${SYS().cup.name} shell (${cupRange()[0]}–${cupRange()[1]} mm)`] : []), 'Mallet', 'Screwdriver with screw'],
-    hand: 'Pick up the introducer and seat the cup in the reamed bed; line up the guide bar. Strike the end of the introducer with the mallet in your other hand (controllers: or press B / Y). For a screw, pick up the screwdriver: the quadrants appear in the cup, green safe and red unsafe.',
+    hand: 'Pick up the introducer (a second hand on its shaft steers it) and seat the cup in the reamed bed: bone stops the cup, and you feel it; line up the guide bar. Strike the end of the introducer with the mallet in your other hand (controllers: or press B / Y). For a screw, pick up the screwdriver: the quadrants appear in the cup, green safe and red unsafe.',
     how: 'Set the targets, size and orientation, then impact. Add screws with the buttons.',
     errors: [['Inclination too high', 'Edge loading, wear and less cover: close the cup down, using the alignment guide and the transverse ligament as checks.'], ['Anteversion too low', 'After a posterior approach this invites posterior dislocation: open the cup more anteriorly, parallel to the transverse ligament.'], ['Cup proud (oversized)', 'More than 2 mm over the reamer risks a rim fracture and poor seating.'], ['Anterior screw', 'The external iliac and obturator vessels lie there: use the posterosuperior quadrant.']],
     controls: () => [
@@ -347,7 +359,7 @@ export function STEPS(P) {
       { type: 'buttons', items: [{ label: 'Impact cup', primary: !S.cup.done, hidden: S.cup.done, onClick: () => { P.impactCup(); app.instruments.rebuild('introducer'); } },
         { label: 'Screw: posterior-superior', hidden: !S.cup.done, onClick: () => P.addScrewQuadrant('posterior-superior') }, { label: 'Screw: posterior-inferior', hidden: !S.cup.done, onClick: () => P.addScrewQuadrant('posterior-inferior') },
         { label: 'Screw: anterior-superior', hidden: !S.cup.done, onClick: () => P.addScrewQuadrant('anterior-superior') },
-        { label: app.inspect && app.inspect.open ? 'Put the pelvis back' : 'Take out the pelvis to see the screws', hidden: !S.cup.done, onClick: () => app.inspect.toggle() }] },
+        { label: app.inspect && app.inspect.open ? 'Put the pelvis back' : 'Take out the pelvis to see the screws', hidden: !S.cup.done, onClick: () => app.inspect.toggle() }, angleBtn()] },
     ],
     enter: () => {
       if (!P.restoring) P.animatePose({ flex: 30, add: 0, rot: 30, knee: 60, shift: ACET_SHIFT.clone() }, 0.6);
@@ -392,7 +404,7 @@ export function STEPS(P) {
     hand: 'Grab the knee and the foot. Flex the hip, adduct it a little and internally rotate until the shin points straight up.',
     how: 'Use the sliders or the "Femur prep" leg button.',
     errors: [['Not enough internal rotation', 'The canal points away from you and broaches go in retroverted.'], ['Hip not flexed enough', 'The greater trochanter blocks access to the canal: you enter in varus.']],
-    controls: () => [...limbCtrls(), { type: 'buttons', items: [{ label: 'Femur prep position', primary: true, onClick: () => P.legPreset('femur') }] }],
+    controls: () => [...limbCtrls(), { type: 'buttons', items: [{ label: 'Femur prep position', primary: true, onClick: () => P.legPreset('femur') }, ...recutBtn()] }],
     enter: () => { app.limbEdit = true; G.uDangerOn.value = 0; },
     tick: () => {
       if (!inFemPos() || P.anim) return;

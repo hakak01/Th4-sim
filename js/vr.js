@@ -14,6 +14,7 @@ import { GROUPS, labelFor, nameOf, STRUCT } from './structures.js';
 import { sampleVol } from './assets.js';
 import { PULL_LIMIT } from './retract.js';
 import { holdOffset } from './instruments.js';
+import { shaftGrab, steerByShaft } from './acetaim.js';
 
 // move matrix a part of the way (k, 0..1) toward matrix b: position lerp, rotation slerp
 function blendMat(a, b, k) {
@@ -186,7 +187,7 @@ export class VRControls {
     const W = this.wrist, app = this.app; if (!W.visible && !this.sim) { W.dirty = true; return; }
     const g = W.begin(); const S = app.structs; const I = app.instruments; let y = 30;
     W.text('MENU', 30, y + 30, `700 30px ${F.mono}`, C.accent);
-    const bw = 236, bh = 82, gap = 14; const row = (labels, yy) => { let x = 24; for (const [l, fn, o] of labels) { W.btn(x, yy, bw, bh, l, fn, o || {}); x += bw + gap; } return yy + bh + gap; };
+    const bw = 236, bh = 82, gap = 14; const row = (labels, yy) => { let x = 24; const w = labels.length > 3 ? (752 - gap * 3) / 4 : bw; for (const [l, fn, o] of labels) { W.btn(x, yy, w, bh, l, fn, o || {}); x += w + gap; } return yy + bh + gap; };
     y = 80;
     const L = app.labels;
     y = row([['All labels', () => L.setAll(!L.all), { on: L.all }], ['Touch labels', () => { S.labels = !S.labels; this.drawWrist(); this.drawStructs(); app.ui.syncLabelButtons(); }, { on: S.labels }], ['Structures', () => this.openStructs()]], y);
@@ -195,9 +196,9 @@ export class VRControls {
     y = row([['Femur prep', () => app.proc.legPreset('femur')], ['Stability', () => app.proc.legPreset('stab')], ['Table −', () => this.table(-0.03)]], y);
     y = row([['Tray to me', () => app.instruments.trayToUser(this.head())], ['Tools to tray', () => app.instruments.returnAll()], ['Table +', () => this.table(0.03)]], y);
     y = row([['Release pulls', () => this.ask('Let all hand-pulled edges fall back?', () => app.retract.releaseAll(), 'wrist')], [`Steady: ${this.steadyMode}`, () => { this.steadyMode = { off: 'low', low: 'high', high: 'off' }[this.steadyMode]; for (const s of this.slots) s.reset(); this.drawWrist(); }, { on: this.steadyMode !== 'off' }], ['Main menu', () => this.openMenu()]], y);
-    y = row([[app.body && app.body.open ? 'Body back' : 'Body out', () => { app.body.toggle(); this.drawWrist(); }, { on: app.body && app.body.open }], [app.inspect && app.inspect.open ? 'Pelvis back' : 'Pelvis out', () => { app.inspect.toggle(); this.drawWrist(); }, { on: app.inspect && app.inspect.open }]], y);
+    y = row([[app.body && app.body.open ? 'Body back' : 'Body out', () => { app.body.toggle(); this.drawWrist(); }, { on: app.body && app.body.open }], [app.inspect && app.inspect.open ? 'Pelvis back' : 'Pelvis out', () => { app.inspect.toggle(); this.drawWrist(); }, { on: app.inspect && app.inspect.open }], ['Screenshot', () => app.shot && app.shot.take()]], y);
     const pt = app.passthrough, ptBtn = pt && pt.inAR ? [['Passthrough', () => { pt.toggle(); this.drawWrist(); }, { on: pt.on }]] : [];
-    y = row([['Restart step', () => this.ask('Restart this step?', () => app.session.restartStep(), 'wrist')], ['Exit VR', () => this.ask('Exit VR? Your progress is saved.', () => this.exitVR(), 'wrist'), { kind: 'danger' }], ...ptBtn], y);
+    y = row([['Restart step', () => this.ask('Restart this step?', () => app.session.restartStep(), 'wrist')], ['Exit VR', () => this.ask('Exit VR? Your progress is saved.', () => this.exitVR(), 'wrist'), { kind: 'danger' }], ['Angles', () => { app.proc.toggleAngles(); this.drawWrist(); }, { on: app.proc.showAngles() }], ...ptBtn], y);
     const p = app.rig.pose; g.font = `500 26px ${F.mono}`; g.fillStyle = C.fg;
     W.wrap(`Flex ${p.flex.toFixed(0)}°  Add ${p.add.toFixed(0)}°  IR ${p.rot.toFixed(0)}°  Knee ${p.knee.toFixed(0)}°`, 30, y + 30, 740, 30); y += 56;
     const sel = I.selected;
@@ -343,6 +344,8 @@ export class VRControls {
     // touching, pointing, tapping, labels
     for (const s of this.slots) if (s.connected && !used[s.i]) this.touch(s, head, dt);
     if (this.legTagFor !== undefined && !this.hold.some(h => h && h.type === 'leg')) { this.legTag.hide(); this.legTagFor = undefined; }
+    // tags for what each hand holds: in a row above the body, never over the hands
+    if (app.labels) { const [l, r] = this.slots[0].side === 'right' ? [this.slots[1], this.slots[0]] : this.slots; app.labels.hud([l.read, this.legTag, r.read], head); }
     if (this.dirtyMain && this._t - (this._lastRefresh || -1) > 0.35) { this._lastRefresh = this._t; this.refresh(); if (this.wrist.visible) this.drawWrist(); }
   }
   press(P, b, s) { this.msg = ''; b.fn(); s.pulse(0.3, 25); if (P === this.main) this.refresh(); else if (P === this.wrist) this.drawWrist(); else if (P === this.structs) this.drawStructs(); else if (P === this.menu) this.drawMenu(); }
@@ -367,7 +370,9 @@ export class VRControls {
         s.pulse(0.4, 30); this.say('Move the blade outward to open the Charnley, inward to close it. Grab the curved bow to move or remove it.'); return;
       }
     }
-    // 1. an instrument
+    // 1. the shaft of the reamer or cup introducer held in the other hand: two hands on it
+    if (shaftGrab(this, s, p)) return;
+    // 1b. an instrument
     const it = I.nearest(p, reach);
     if (it) {
       I.pick(it); const off = s.pose.clone().invert().multiply(it.obj.matrixWorld);
@@ -421,8 +426,11 @@ export class VRControls {
   endGrab(s) {
     const h = this.hold[s.i]; this.hold[s.i] = null; if (!h) return;
     const app = this.app;
+    if (h.type === 'shaft') { if (s.ctrlModel) s.ctrlModel.visible = true; s.pulse(0.2, 20); return; }
     if (h.type === 'inst') {
+      for (const o of this.slots) { const g = this.hold[o.i]; if (g && g.type === 'shaft' && g.it === h.it) { this.hold[o.i] = null; if (o.ctrlModel) o.ctrlModel.visible = true; } } // the steering hand lets go too
       if (this.stroke && this.stroke.slot === s.i) this.finishStroke();
+      if (h.it.engaged) { app.retract.fallBack(null, [h.it.engaged.rec]); h.it.engaged = null; } // a hand-held retractor put down: its edge falls back
       app.instruments.drop(h.it); s.read.hide(); if (s.ctrlModel) s.ctrlModel.visible = true;
       this.drawWrist();
     }
@@ -442,6 +450,7 @@ export class VRControls {
       if (h.type === 'inst') {
         if (h.t < 1) { h.t = Math.min(1, h.t + dt / 0.15); const e = h.t * h.t * (3 - 2 * h.t); h.off = blendMat(h.off, h.goal, h.t >= 1 ? 1 : e); }
         const o = h.it.obj; o.matrix.multiplyMatrices(s.pose, h.off); o.matrix.decompose(o.position, o.quaternion, o.scale); o.updateMatrixWorld(true);
+        steerByShaft(this, s, h); // a second hand on the shaft sets its line
         this.useInstrument(s, h.it, dt);
       } else if (h.type === 'tray') {
         const T = app.instruments.tray; const m = s.pose.clone().multiply(h.off); const pos = new THREE.Vector3(), q = new THREE.Quaternion(); m.decompose(pos, q, new THREE.Vector3());
@@ -474,7 +483,7 @@ export class VRControls {
       const pp = app.rig.pose; const speed = Math.max(Math.abs(pp.flex - p0.flex), Math.abs(pp.add - p0.add), Math.abs(pp.rot - p0.rot)) / Math.max(dt, 1e-3);
       const s0 = legGrabs[0].s; const p = app.rig.pose;
       this.legTag.set([`Flex ${p.flex.toFixed(0)}°  Add ${p.add.toFixed(0)}°`, `IR ${p.rot.toFixed(0)}°  Knee ${p.knee.toFixed(0)}°`], end > 0.05 ? C.warn : C.accent);
-      this.legTag.place(s0.pos, this.head().position, 0.09); this.legTagFor = s0.i;
+      this.legTag.mesh.visible = true; this.legTagFor = s0.i; // placed above the body (labels.hud)
       if (end > 0.05) { if (!this._limT || this._t - this._limT > 0.4) { for (const g of legGrabs) g.s.pulse(0.6, 40); this._limT = this._t; } }
       P.legMoved && P.legMoved({ end, speed, dt });
     }
@@ -511,7 +520,7 @@ export class VRControls {
     }
     // live numbers next to the instrument
     if (!it._rt || this._t - it._rt > 0.12) { it._rt = this._t; const r = this.readout(it, tip, ax); const extra = P.toolLines ? P.toolLines(it) : null; if (extra) r.lines.push(...extra); s.read.set(r.lines.slice(0, 6), r.color); }
-    s.read.place(I.gripWorld(it), this.head().position, 0.1);
+    s.read.mesh.visible = true; // placed above the body with the other hand tags (labels.hud)
   }
   langenbeck(s, it, tip) {
     const app = this.app, R = app.retract; const body = app.patient.worldToLocal(tip.clone());
@@ -519,7 +528,7 @@ export class VRControls {
       const e = it.engaged; const a = e.a0 + body.clone().sub(e.start).dot(e.b);
       e.rec.amount = Math.max(-0.02, Math.min(0.07, a)); R.apply();
       const loc = R.locate(e.key, body);
-      if (!loc || Math.abs(Math.abs(loc.sd) - R.openAt(e.key, e.rec.s, e.rec.side)) > 0.03) { it.engaged = null; s.pulse(0.3, 30); }
+      if (!loc || Math.abs(Math.abs(loc.sd) - R.openAt(e.key, e.rec.s, e.rec.side)) > 0.03) { it.engaged = null; R.fallBack(null, [e.rec]); s.pulse(0.3, 30); } // slipped off: the edge falls back
       if (R.excess(e.key, e.rec)) this.warn(s, 'Too much pull with the retractor: tissue damage.');
       return;
     }
@@ -528,7 +537,7 @@ export class VRControls {
       const edge = R.openAt(key, loc.s, loc.side) + 0.006;
       if (Math.abs(Math.abs(loc.sd) - edge) < 0.012 && Math.abs(loc.z) < 0.04) {
         const rec = R.pull(key, loc.s, loc.side); it.engaged = { key, rec, b: loc.b.clone().multiplyScalar(loc.side), start: body.clone(), a0: rec.amount };
-        s.pulse(0.5, 30); this.app.ui.toast(`Retractor on the ${key === 'skin' ? 'skin' : key === 'capsule' ? 'capsule' : 'fascia'} edge. Pull to open; let go and it stays.`); return;
+        s.pulse(0.5, 30); this.app.ui.toast(`Retractor on the ${key === 'skin' ? 'skin' : key === 'capsule' ? 'capsule' : 'fascia'} edge. Pull to open; take the retractor away and the edge falls back.`); return;
       }
     }
   }

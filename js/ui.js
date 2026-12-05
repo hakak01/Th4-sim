@@ -13,6 +13,8 @@ export class UI {
     $('btnBack').onclick = () => app.proc.back();
     $('btnReset').onclick = () => app.proc.redo();
     $('btnXray').onclick = () => app.xray.open('now');
+    $('btnShot').onclick = () => app.shot.take();
+    addEventListener('keydown', (e) => { if ((e.key === 'p' || e.key === 'P') && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || '')) app.shot.take(); });
     $('btnPelvis').onclick = () => app.inspect.toggle();
     $('btnBody').onclick = () => app.body.toggle();
     for (const [id, v] of [['vSkin', 'patient'], ['vDeep', 'deep'], ['vBone', 'bone']]) $(id).onclick = () => this.setView(v);

@@ -19,13 +19,13 @@ export const VIEW = {
     G.uZoneOn.value = v.zone ? 1 : 0;
     this.setZoneMask(v.mask ?? 0xffffff);
     if (moveCam) this._postDir = null;
-    G.uStretchAll.value = this.S.dislocated && !this.S.trial.reduced && !this.S.fin.reduced ? 1 : 0;
+    G.uStretchAll.value = this.S.dislocated && !this.S.trial.reduced && !this.S.fin.reduced ? 1 : 0; G.uSharp.value = G.uStretchAll.value;
     this.zoneKind = v.zone || null; this.zoneV = v; this._zoneKey = null;
     // acetabulum: the retracted wound stays over the pelvis while the femur is held forward;
     // femur: the wound follows the delivered femur and the retractors part every layer down to the neck
-    this.setAnchor(this.anchorWanted(st)); G.uZoneSup.value = (v.zone === 'femur' || v.zone === 'post') ? 1 : 0; G.uZoneSkin.value = 1;
+    this.setAnchor(this.anchorWanted(st)); G.uZoneSup.value = this.zoneSupWanted(v); G.uZoneSkin.value = 1;
     if (v.zone) this.updateZone();
-    if (this.walls) this.walls.visible = !!this.S.incision && !this.S.closed.skin && this.app.ui?.view === 'patient' && !this.deepField(); // when every layer is held apart the fat walls are not drawn
+    if (this.walls) this.walls.visible = !!this.S.incision && !this.S.closed.skin && this.app.ui?.view === 'patient' && !this.deepField() && !(this.app.structs && this.app.structs.get('fat').hidden); // when every layer is held apart the fat walls are not drawn; fat hidden in Structures stays hidden
     if (moveCam && v.cam && this.app.focus) {
       const c = this.zoneCentre(v.cam);
       const dir = this.viewDir(v);
@@ -142,7 +142,14 @@ export const VIEW = {
     this.assistObj.visible = on;
   },
   // superficial layers stay with the pelvis around the wound when they are held by retractors
-  refreshAnchor() { const st = this.steps && this.steps[this.cur]; if (st) this.setAnchor(this.anchorWanted(st)); },
+  refreshAnchor() {
+    const st = this.steps && this.steps[this.cur]; if (!st) return; this.setAnchor(this.anchorWanted(st));
+    const v = typeof st.view === 'function' ? st.view() : (st.view || {}); const zs = this.zoneSupWanted(v);
+    if (G.uZoneSup.value !== zs) { G.uZoneSup.value = zs; this.app.tissueChanged && this.app.tissueChanged(); }
+  },
+  // the superficial layers (skin, fat, fascia, gluteus maximus) are held apart in the deep views only while the Charnley is in:
+  // take it out and they fall back over the wound (the assistant's deep retractors still hold the deep layers)
+  zoneSupWanted(v) { return (v.zone === 'femur' || v.zone === 'post') && this.app.retract.charnley.placed ? 1 : 0; },
   anchorWanted(st) { const v = typeof st.view === 'function' ? st.view() : (st.view || {}); return (v.zone === 'acet' || (this.app.retract.charnley.placed && !this.S.closed.fascia)) ? 1 : 0; },
   // middle of the open skin wound (average of both deformed edges around the middle of the incision)
   woundGap() {

@@ -5,6 +5,7 @@ import { stemSize, stemMesh, cupMesh, reamerMesh, scalpelMesh, charnleyMesh, hea
 import { instName, sawName } from './systems.js';
 export { stemSize };
 import { sampleVol } from './assets.js';
+import { headGaugeMesh, specimenGroup, GAUGE_GRIP } from './head.js';
 
 const M = {
   steel: () => new THREE.MeshStandardMaterial({ color: 0xc9ced3, metalness: 0.9, roughness: 0.28 }),
@@ -128,13 +129,6 @@ function neckGuideMesh() { // flat template: its lower edge (along local X) mark
   g.add(box(0.008, 0.16, 0.005, s, 0, 0.11, 0)); g.add(box(0.014, 0.06, 0.012, M.dark(), 0, 0.17, 0));
   return g;
 }
-function headGaugeMesh() { // plate with sized holes; touch it to the removed head
-  const g = new THREE.Group(); const s = M.steel();
-  const plate = box(0.07, 0.034, 0.002, s, 0, 0.017, 0); g.add(plate);
-  let x = -0.024; for (const d of [44, 48, 52]) { const r = new THREE.Mesh(new THREE.TorusGeometry(d / 4000, 0.0012, 6, 24), M.dark()); r.position.set(x, 0.017, 0.0012); g.add(r); x += 0.024; }
-  g.add(box(0.008, 0.1, 0.004, s, 0, 0.084, 0));
-  return g;
-}
 function rongeurMesh() {
   const g = new THREE.Group(); const s = M.steel();
   const cup = new THREE.Mesh(new THREE.SphereGeometry(0.004, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), s); cup.rotation.x = Math.PI; cup.position.y = 0.004; g.add(cup);
@@ -184,7 +178,8 @@ const CATALOG = [
   { id: 'corkscrew', name: 'Corkscrew', make: corkscrewMesh, grip: 0.2, kind: 'corkscrew', row: 1 },
   { id: 'skid1', name: 'Bone skid', make: skidMesh, grip: 0.19, kind: 'skid', row: 1 },
   { id: 'skid2', name: 'Bone skid', make: skidMesh, grip: 0.19, kind: 'skid', row: 1 },
-  { id: 'headgauge', name: 'Head gauge', make: headGaugeMesh, grip: 0.1, kind: 'gauge', row: 1 },
+  { id: 'headgauge', name: 'Head gauge', make: headGaugeMesh, grip: GAUGE_GRIP, kind: 'gauge', row: 1, spot: { pos: [0.0, 0.016, -0.32], flat: true } },
+  { id: 'femhead', name: 'Removed femoral head', make: specimenGroup, grip: 0, kind: 'specimen', row: 1, spot: { pos: [-0.12, 0.04, -0.32] } },
   { id: 'reamer', name: 'Acetabular reamer', make: (P) => reamerHand(P ? P.S.ream.size : 46), grip: 0.33, kind: 'reamer', row: 1, sizeOf: (P) => P.S.ream.size },
   { id: 'introducer', name: 'Cup introducer', make: (P) => introducerMesh(P ? P.S.cup.size : 54, P && P.S.cup.done), grip: 0.3, kind: 'cup', row: 1, sizeOf: (P) => P.S.cup.size, strikeY: (P) => (P ? P.S.cup.size : 54) / 2000 + 0.325 },
   { id: 'boxchisel', name: 'Box chisel', make: boxChiselMesh, grip: 0.18, kind: 'femoral', row: 1, strikeY: () => 0.233 },
@@ -259,8 +254,8 @@ export class Instruments {
   }
   buildTray() {
     const g = new THREE.Group(); g.name = 'tray';
-    const top = box(0.92, 0.012, 0.5, new THREE.MeshStandardMaterial({ color: 0xb9c2c6, metalness: 0.7, roughness: 0.35 }));
-    const towel = box(0.88, 0.004, 0.46, new THREE.MeshStandardMaterial({ color: 0x2c6e8f, roughness: 0.95 }), 0, 0.008, 0);
+    const top = box(0.92, 0.012, 0.66, new THREE.MeshStandardMaterial({ color: 0xb9c2c6, metalness: 0.7, roughness: 0.35 }), 0, 0, -0.08); // the back strip holds the head gauge and the removed head
+    const towel = box(0.88, 0.004, 0.62, new THREE.MeshStandardMaterial({ color: 0x2c6e8f, roughness: 0.95 }), 0, 0.008, -0.08);
     const leg = cyl(0.015, 0.015, 0.9, new THREE.MeshStandardMaterial({ color: 0x9aa3a8, metalness: 0.6, roughness: 0.35 }), -0.45); leg.position.x = -0.38;
     g.add(top, towel, leg);
     // push handles at both ends of the trolley: grab one to move the trolley
@@ -281,7 +276,7 @@ export class Instruments {
   }
   // lay instruments flat on the tray, handles toward the surgeon, in rows
   layoutTray() {
-    const rows = [[], [], []]; for (const it of this.items) rows[it.row].push(it);
+    const rows = [[], [], []]; for (const it of this.items) { if (it.spot) { this.placeSpot(it); continue; } rows[it.row].push(it); }
     const z0 = [0.16, -0.02, -0.19];
     rows.forEach((row, r) => {
       let x = -0.43; const pad = r === 0 ? 0.006 : 0.01;
@@ -296,6 +291,12 @@ export class Instruments {
         it.home = { pos: o.position.clone(), quat: o.quaternion.clone() };
       }
     });
+  }
+  // a fixed place on the tray (the head gauge lies flat at the right end; the removed head is put beside it)
+  placeSpot(it) {
+    const o = it.obj; o.position.fromArray(it.spot.pos); o.quaternion.identity(); o.scale.setScalar(1);
+    if (it.spot.flat) o.rotation.set(-Math.PI / 2, 0, -Math.PI / 2); // lying flat on the back strip, handle toward the right end
+    it.home = { pos: o.position.clone(), quat: o.quaternion.clone() };
   }
   // tray to the surgeon's right, at waist height, facing them
   trayToUser(head) {
@@ -410,7 +411,7 @@ export class Instruments {
   unseatCharnley() { const it = this.byId.charnley; if (it.seated) { it.seated = null; it.obj.children[0].scale.set(1, 1, 1); } if (it.state !== 'held') this.home(it, false); }
   unseat(it) {
     const R = this.app.retract;
-    if (it.kind === 'charnley') { it.seated = null; it.obj.children[0].scale.set(1, 1, 1); R.setCharnley(false); this.app.ui.toast('Charnley removed: the wound edges fall back.'); return; }
+    if (it.kind === 'charnley') { it.seated = null; it.obj.children[0].scale.set(1, 1, 1); R.setCharnley(false); R.fallBack(['skin', 'fat', 'fascia']); this.app.ui.toast('Charnley removed: the wound edges fall back.'); return; }
     if (it.seated && it.seated.handle) { R.deep = R.deep.filter(h => h !== it.seated.handle); R.apply(); }
     it.seated = null;
   }
@@ -450,7 +451,7 @@ export class Instruments {
   serialize() {
     const out = [];
     for (const it of this.items) {
-      if (it.state === 'tray' || it.held) continue;
+      if (it.state === 'tray' || it.held || it.onTool) continue;
       const o = it.obj; out.push({ id: it.id, parent: it.parentKind, m: o.matrix.toArray(), seated: it.seated ? it.seated.kind : null });
     }
     return { items: out, tray: { p: this.tray.position.toArray(), r: this.tray.rotation.y } };

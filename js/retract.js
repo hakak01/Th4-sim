@@ -1,6 +1,7 @@
 // Retraction state: how far each incision is held open (Charnley, hand pulls, hand-held retractors),
 // local retraction handles on deep tissue, and the deep retraction held by the assistant.
-// Tissue stays where it is left; only removing the self-retaining Charnley lets the wound fall back.
+// An edge pulled by hand stays where it is left. Taking a retractor out lets what it held fall back: the Charnley
+// (every superficial pull), a hand-held retractor (its own pull), a Hohmann (its deep handle).
 import * as THREE from 'three';
 import { G } from './mats.js';
 import { MAX_CUT_HANDLES, MAX_HANDLES, cutData, cutQueryJS, DEEP_MASK, LAYER } from './deform.js';
@@ -59,6 +60,17 @@ export class Retraction {
     for (const k of Object.keys(this.pulls)) this.pulls[k] = [];
     this.deep = [];
     this.apply();
+  }
+  // let pulled edges fall back over 0.3 s (a retractor taken out). recs: these pull records; else every pull on these layers.
+  // An edge a hand is still holding is left alone.
+  fallBack(keys, recs) {
+    const app = this.app, held = new Set((app.vr && app.vr.hold || []).filter(h => h && h.rec).map(h => h.rec));
+    const list = (recs || keys.flatMap(k => this.pulls[k] || [])).filter(h => h && !held.has(h)); if (!list.length) return;
+    const drop = () => { for (const k of Object.keys(this.pulls)) this.pulls[k] = this.pulls[k].filter(h => !list.includes(h)); };
+    const P = app.proc; if (!P || !P.anims || P.restoring) { drop(); this.apply(); return; }
+    const a0 = list.map(h => h.amount); let t = 0;
+    const fn = (dt) => { t = Math.min(1, t + dt / 0.3); const e = t * t * (3 - 2 * t); list.forEach((h, i) => { h.amount = a0[i] * (1 - e); }); if (t >= 1) { drop(); P.anims.delete(fn); app.session && app.session.save(); } this.apply(); };
+    P.anims.add(fn);
   }
   setCharnley(placed, width, at) {
     this.charnley.placed = placed; if (width) this.charnley.width = THREE.MathUtils.clamp(width, 0.02, 0.065);

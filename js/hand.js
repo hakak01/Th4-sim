@@ -229,18 +229,27 @@ export const HAND = {
     return { level, angle, tilt };
   },
   sawFrame(it, d) {
-    const S = this.S, st = this.steps[this.cur]; if (!st || st.id !== 'neck' || (S.neck.done && !S.neck.recut)) return;
+    const S = this.S, st = this.steps[this.cur]; if (!st || st.id !== 'neck' || (S.neck.done && !S.neck.recut)) { this.sawPass = null; return; }
+    const now = performance.now() / 1000;
+    // once a cut has started, the kerf holds the blade: it slides forward, back and sideways in the plane of the
+    // cut, but small movements of your hand cannot tilt it or move it out of that plane
+    if (this.sawPass && !this.holdSawInKerf(it)) return;
     const M = this.instFrameFemur(it); const Minv = M.clone().invert();
     const n = new THREE.Vector3(1, 0, 0).transformDirection(M).normalize(), fwd = new THREE.Vector3(0, -1, 0).transformDirection(M).normalize();
     const teeth = [-0.01, -0.005, 0, 0.005, 0.01].map(z => new THREE.Vector3(0, 0.001, z).applyMatrix4(M));
     const inBone = teeth.some(q => this.femurSD(q) < 0);
     const powered = d.isHand ? inBone : d.trigger;
-    const now = performance.now() / 1000;
-    if (!powered) { if (this.sawPass && now - this.sawPass.last > 0.4) this.endSawPass(); return; }
-    if (!inBone) { if (this.sawPass && now - this.sawPass.last > 0.4) this.endSawPass(); return; }
+    if (this.sawPass) { // the blade leaves the cut only when you draw it back out of the bone
+      const ps = this.sawPass;
+      // still in the cut: teeth or blade in bone, or the teeth not drawn back behind where the cut began
+      const inKerf = inBone || teeth[2].clone().sub(ps.p).dot(ps.u) > -0.004 || [0.01, 0.025, 0.04].some(y => [-0.008, 0, 0.008].some(z => this.femurSD(new THREE.Vector3(0, y, z).applyMatrix4(M)) < 0));
+      if (inKerf) ps.inT = now;
+      if (now - ps.inT > 0.3) { this.endSawPass(); return; }
+      if (!powered) { if (now - ps.last > 0.4 && this.sawCoverage() >= 0.9) this.endSawPass(); return; }
+    } else if (!powered || !inBone) return;
     // the saw: louder and higher on the hard cortex than in the soft cancellous bone; the hand feels it
     const hard = teeth.some(q => { const sd = this.femurSD(q); return sd < 0 && sd > -0.004; }) ? 1 : 0.25;
-    if (this.app.sound) this.app.sound.loop('saw', hard, it); else this.pulseHeld(it, 0.35, 30);
+    if (inBone) { if (this.app.sound) this.app.sound.loop('saw', hard, it); else this.pulseHeld(it, 0.35, 30); }
     if (!this.sawPass) {
       const type = Math.abs(n.dot(this.shaftD)) > 0.35 ? 'neck' : 'vert';
       const p0 = teeth[2].clone();
@@ -254,10 +263,10 @@ export const HAND = {
         if (type === 'neck') { if (lat > -0.001) neckS.push(q); else if (lat < -0.003) gtS.push(q); }
         else if (q.clone().sub(this.LT).dot(this.shaftD) > S.neck.level - 0.01) neckS.push(q);
       }
-      this.sawPass = { type, p: p0, n: n.clone(), u: fwd.clone().sub(n.clone().multiplyScalar(fwd.dot(n))).normalize(), neckS, gtS, cov: new Uint8Array(neckS.length), gcov: 0, last: now, tiltWarn: false };
+      this.sawPass = { type, p: p0, n: n.clone(), u: fwd.clone().sub(n.clone().multiplyScalar(fwd.dot(n))).normalize(), neckS, gtS, cov: new Uint8Array(neckS.length), gcov: 0, last: now, inT: now };
+      this.pulseHeld(it, 0.6, 40);
     }
     const ps = this.sawPass; ps.last = now;
-    if (!ps.tiltWarn && Math.acos(Math.min(1, Math.abs(n.dot(ps.n)))) * R2D > 6) { ps.tiltWarn = true; this.warnOnce('sawtilt', 'The blade changed angle during the cut. Keep the saw in one plane, or the cut surface will be stepped.'); }
     const _l = this._sawL || (this._sawL = new THREE.Vector3());
     const inBlade = (q) => { const l = _l.copy(q).applyMatrix4(Minv); return Math.abs(l.x) < 0.003 && l.y > -0.001 && l.y < 0.09 && Math.abs(l.z) < 0.012; };
     let ext = ps.ext || 0;
@@ -270,6 +279,24 @@ export const HAND = {
     const tipW = new THREE.Vector3(0, 0, 0).applyMatrix4(it.obj.matrixWorld); const nv = this.app.picker.nearest(tipW, 0.015, ['sciatic'], 'surgery');
     if (nv && nv.distance < 0.006) this.warnOnce('sawsci', 'The saw blade touched the sciatic nerve.', 'bad');
     else if (nv) this.warnOnce('sawsci2', 'The saw is close to the sciatic nerve. Protect it with a retractor behind the neck.');
+  },
+  // keep the held saw in the plane of the cut it has started (femur frame). Returns false if the pass ended because
+  // the hand was pulled clearly away (more than 3 cm off the plane or 25° tilted): then the blade comes out of the cut.
+  holdSawInKerf(it) {
+    const ps = this.sawPass; const M = this.instFrameFemur(it);
+    const o = new THREE.Vector3().setFromMatrixPosition(M);
+    const x = new THREE.Vector3(1, 0, 0).transformDirection(M).normalize(), y = new THREE.Vector3(0, 1, 0).transformDirection(M).normalize();
+    const off = o.clone().sub(ps.p).dot(ps.n), tilt = Math.acos(Math.min(1, Math.abs(x.dot(ps.n)))) * R2D;
+    ps.handOff = off; ps.handTilt = tilt;
+    if (Math.abs(off) > 0.03 || tilt > 25) { this.endSawPass(); this.app.ui.toast('Saw pulled out of the cut.'); return false; }
+    const nx = x.dot(ps.n) < 0 ? ps.n.clone().negate() : ps.n.clone();
+    const ny = y.sub(nx.clone().multiplyScalar(y.dot(nx))); if (ny.lengthSq() < 1e-8) return true; ny.normalize();
+    const nz = new THREE.Vector3().crossVectors(nx, ny);
+    const Mf = new THREE.Matrix4().makeBasis(nx, ny, nz).setPosition(o.addScaledVector(ps.n, -off));
+    const W = _m.copy(this.app.patient.matrixWorld).multiply(this.app.rig.Mfem).multiply(Mf);
+    const obj = it.obj; if (obj.parent) { obj.parent.updateMatrixWorld(); W.premultiply(obj.parent.matrixWorld.clone().invert()); }
+    obj.matrix.copy(W); obj.matrix.decompose(obj.position, obj.quaternion, obj.scale); obj.updateMatrixWorld(true);
+    return true;
   },
   neckCentre() { return V3(this.L.neck_center); },
   saddleN() { const up = this.shaftD; return this.neckAx.clone().sub(up.clone().multiplyScalar(this.neckAx.dot(up))).normalize(); },
@@ -900,7 +927,7 @@ export const HAND = {
     const step = clamp(speed / 2.5, 0.35, 0.6) * 0.012;
     if (bh.depth >= fit.d - 0.0005 && fit.seated) {
       bh.extra = (bh.extra || 0) + 1;
-      const toCut = this.shoulderHeight(fit.M, sz) - this.S.neck.level;
+      const toCut = this.shoulderToCut(fit.M, sz);
       if (toCut > 0.004 && bh.extra >= 2) { this.warnOnce('crack', 'Calcar crack: the broach is too big and you kept striking it proud of the cut. Listen: the note of the blows changed suddenly. Stop, check for a fracture and consider a cerclage wire.', 'bad'); bh.cracked = true; return { pitch: 0.35, crack: true }; }
       this.note('broach', 'info', 'The broach no longer advances: the blows all sound the same now. It is stable.');
       return { pitch: 0.95 }; // fully seated: every blow has the same high, solid note
@@ -1024,7 +1051,7 @@ export const HAND = {
   },
   trunnionWorld() { // where the head goes on the stem, world frame
     const S = this.S; const nk = headCentreStem(S.broach.sz || stemSize(S.broach.size), S.trial.high, S.trial.headLen);
-    return nk.centre.clone().applyMatrix4(S.broach.M).applyMatrix4(this.app.rig.Mfem).applyMatrix4(this.app.patient.matrixWorld);
+    return nk.centre.clone().applyMatrix4(this.stemM()).applyMatrix4(this.app.rig.Mfem).applyMatrix4(this.app.patient.matrixWorld);
   },
   headOnTrunnion(it) { const I = this.app.instruments; const c = I.tipWorld(it).addScaledVector(I.axisWorld(it), (this.S.trial.headD / 2000)); return c.distanceTo(this.trunnionWorld()) < 0.03; },
   dislocateTrial() {

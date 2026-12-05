@@ -352,6 +352,7 @@ export class Instruments {
   drop(it, info = {}) {
     // a saw or reamer that is put down stops sounding at once
     const app = this.app, P = app.proc; it.held = false; app.sound && app.sound.stopAll(); const o = it.obj; o.updateMatrixWorld(true);
+    if (it.id === 'saw' && P.sawPass) P.endSawPass(); // a saw put down leaves its cut: the next cut starts afresh
     const tip = this.tipWorld(it); const body = app.patient.worldToLocal(tip.clone());
     const femurRest = body.clone().applyMatrix4(app.rig.Mfem.clone().invert());
     const inFem = sampleVol(app.assets.vols.femur, femurRest.x, femurRest.y, femurRest.z) < 0.003 && !P.removedFem(femurRest);

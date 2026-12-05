@@ -129,8 +129,9 @@ export class XRay {
       const sz = S.broach.sz; const u = stemUniforms(sz, 0.02);
       U.uCavM.value.copy(S.broach.M.clone().invert()); U.uCavA.value.copy(u.A); U.uCavB.value.copy(u.B);
       const nk = headCentreStem(sz, S.trial.high, S.trial.headLen);
-      U.uNeckBase.value.copy(nk.base.clone().applyMatrix4(S.broach.M)); U.uNeckDir.value.copy(nk.dir.clone().transformDirection(S.broach.M)); U.uNeckLen.value = nk.len - 0.004;
-      U.uHeadC.value.copy(nk.centre.clone().applyMatrix4(S.broach.M).applyMatrix4(M)); U.uHeadR.value = S.trial.headD / 2000;
+      const Mst = P.stemM ? P.stemM() : S.broach.M; // a collared final stem can stand prouder than the broach
+      U.uNeckBase.value.copy(nk.base.clone().applyMatrix4(Mst)); U.uNeckDir.value.copy(nk.dir.clone().transformDirection(Mst)); U.uNeckLen.value = nk.len - 0.004;
+      U.uHeadC.value.copy(nk.centre.clone().applyMatrix4(Mst).applyMatrix4(M)); U.uHeadR.value = S.trial.headD / 2000;
     }
     const sph = post ? S.reams.slice(-4) : [];
     U.uSphN.value = sph.length; sph.forEach((r, i) => { U.uSph.value[i].set(r.c.x, r.c.y, r.c.z, r.size / 2000); U.uSphA.value[i].copy(r.ax); });

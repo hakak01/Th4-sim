@@ -73,14 +73,14 @@ export class Procedure {
     let best = null; const nSz = stemSizes();
     for (let k = 1; k <= nSz; k++) {
       const sz = stemSize(k);
-      const fit = this.fitBroach(sz, 12, 0, 0);
+      const fit = this.fitBroach(sz, 12, 0, 0, true); // template: intact bone
       if (!fit.seated) continue;
       const sh = this.shoulderHeight(fit.M, sz);
       if (sh < 0.004 || sh > 0.025) continue;
       const cost = Math.abs(sh - 0.012);
       if (!best || cost < best.cost) best = { k, fit, shoulderAboveLT: sh, cost };
     }
-    if (!best) { const k = Math.ceil(nSz / 2); best = { k, fit: this.fitBroach(stemSize(k), 12, 0, 0), shoulderAboveLT: 0.012 }; }
+    if (!best) { const k = Math.ceil(nSz / 2); best = { k, fit: this.fitBroach(stemSize(k), 12, 0, 0, true), shoulderAboveLT: 0.012 }; }
     // neck option and head length to restore leg length and offset
     let opt = null;
     for (let high = 0; high < necks().length; high++) for (const hl of headOffsets(plan.headD, 0)) { // planned with the first head material
@@ -136,16 +136,31 @@ export class Procedure {
     const ref = this.canalP.clone().addScaledVector(up, t + 0.015).addScaledVector(med, -lat);
     return { up: upV, med, ref };
   }
-  fitBroach(sz, versionDeg, varusDeg, lat) { return this.fitBroachFull(sz, versionDeg, varusDeg, 0, lat); }
+  fitBroach(sz, versionDeg, varusDeg, lat, intact) { return this.fitBroachFull(sz, versionDeg, varusDeg, 0, lat, intact); }
+  // the bone your neck cut has taken away cannot grip the stem: a lower (or tilted) cut removes the top of the
+  // metaphysis, so the stem sinks further before it is stable (short leg); bone left by a high cut can hold it up
+  cutSkip() {
+    if (!this.S.neck.done) return { key: 'intact', skip: null };
+    const c = this.neckPlane(); const f = (v) => v.toArray().map(x => (x * 1000).toFixed(1)).join(',');
+    const t = new THREE.Vector3();
+    return { key: `${f(c.p)},${f(c.n.clone().multiplyScalar(100))},${f(c.sp)},${f(c.sn.clone().multiplyScalar(100))}`, skip: (q) => t.copy(q).sub(c.p).dot(c.n) > 0 && t.copy(q).sub(c.sp).dot(c.sn) > 0 };
+  }
+  // height of the medial shoulder above (+) or below (-) your neck cut, along the shaft, at the shoulder itself
+  shoulderToCut(M, sz) {
+    if (!this.S.neck.done) return this.shoulderHeight(M, sz) - this.S.neck.level;
+    const q = new THREE.Vector3(sz.w0 + sz.F, 0, 0).applyMatrix4(M); const c = this.neckPlane();
+    return q.sub(c.p).dot(c.n) / (this.shaftD.dot(c.n) || 1e-6);
+  }
   // Where a broach or stem of this size comes to rest. It is seated along the canal at this version and entry offset
   // (it stops when its metaphyseal part grips the cortex), then tilted about its shoulder by any varus/valgus and
   // flexion/extension, sitting about 1 mm prouder for every degree off the canal axis.
-  fitBroachFull(sz, versionDeg, varusDeg, flexDeg, lat) {
-    const key = `${sz.sys},${sz.k},${versionDeg.toFixed(1)},${(lat * 1000).toFixed(1)}`;
+  fitBroachFull(sz, versionDeg, varusDeg, flexDeg, lat, intact) {
+    const cut = intact ? { key: 'intact', skip: null } : this.cutSkip();
+    const key = `${sz.sys},${sz.k},${versionDeg.toFixed(1)},${(lat * 1000).toFixed(1)},${cut.key}`;
     this._fitCache = this._fitCache || new Map();
     let fit = this._fitCache.get(key);
     const ax = this.stemAxes(versionDeg, 0, lat);
-    if (!fit) { const frameAt = (d) => stemFrame(ax.up, ax.med, ax.ref.clone().addScaledVector(ax.up, -d)); fit = seatBroach(this.vol.femur, this.LT.z, sz, frameAt); if (this._fitCache.size > 200) this._fitCache.clear(); this._fitCache.set(key, fit); }
+    if (!fit) { const frameAt = (d) => stemFrame(ax.up, ax.med, ax.ref.clone().addScaledVector(ax.up, -d)); fit = seatBroach(this.vol.femur, this.LT.z, sz, frameAt, cut.skip ? { skip: cut.skip } : {}); if (this._fitCache.size > 200) this._fitCache.clear(); this._fitCache.set(key, fit); }
     const tilt = Math.hypot(varusDeg, flexDeg);
     if (tilt < 0.05) return { ...fit, varus: 0, flex: 0, up: ax.up.clone(), med: ax.med.clone() };
     // a straight stem tilts about the middle of its length: its proximal part against the calcar, its tip against the opposite cortex
@@ -813,6 +828,8 @@ Object.assign(Procedure.prototype, {
     else if (err > 0) fb.push({ l: err > 0.006 ? 'bad' : 'warn', t: `${mm(err)} mm higher than planned. A press-fit stem still seats where the canal grips it, so calcar is left above the stem shoulder and can impinge; a collared or cemented stem would sit high and lengthen the leg.` });
     else fb.push({ l: -err > 0.006 ? 'bad' : 'warn', t: `${mm(-err)} mm lower than planned. You lose calcar support; you may need to sink the stem or use a longer neck, and leg length and stability suffer.` });
     if (Math.abs(S.neck.angle - this.plan.cutAngle) > 8) fb.push({ l: 'warn', t: `Cut angle ${S.neck.angle}° differs from the planned ${this.plan.cutAngle}° (perpendicular to this patient's neck). The stem shoulder will not sit evenly on the calcar.` });
+    if (S.neck.useHand && (S.neck.tilt || 0) > 10) fb.push({ l: 'warn', t: `The cut is tilted ${Math.round(S.neck.tilt)}° front to back. More calcar is left on one side: the stem shoulder meets the cut unevenly.` });
+    const pr = this.cutPrediction(); if (pr) fb.push({ l: 'info', t: pr });
     // where the neck cut meets the trochanter, relative to the saddle
     const up = this.shaftD; const k = p.clone().sub(c.sp).dot(n) / up.dot(n); // + = plane meets the saddle line above the saddle
     S.neck.saddleGap = k;
@@ -980,7 +997,7 @@ Object.assign(Procedure.prototype, {
     const inv = fit.M.clone().invert(); const u = stemUniforms(sz, 0.06);
     for (const U of [this.mat('femur'), this.faceMat.userData.U]) { U.uCavOn.value = 1; U.uCavM.value.copy(inv); U.uCavA.value.copy(u.A); U.uCavB.value.copy(u.B); }
     // evaluate
-    const fb = []; const toCut = this.shoulderHeight(fit.M, sz) - S.neck.level; // + = shoulder above the calcar cut
+    const fb = []; const toCut = this.shoulderToCut(fit.M, sz); // + = shoulder above the calcar cut
     S.broach.toCut = toCut;
     fb.push({ l: 'info', t: `${stemLabel(sz.k)} broach seated with its medial shoulder ${toCut >= 0 ? mm(toCut) + ' mm above' : mm(-toCut) + ' mm below'} the neck cut.` });
     if (!fit.seated) fb.push({ l: 'bad', t: 'The broach does not grip: it keeps sinking. Undersized stems subside and rotate. Go up a size.' });
@@ -1050,11 +1067,37 @@ Object.assign(Procedure.prototype, {
     this.setResult(this.steps[this.cur].id === 'final' ? 'final' : 'trial', fb);
     app.ui.render();
   },
+  // What this neck cut means for the stem: a press-fit stem seats where the canal grips it, so the size whose shoulder
+  // comes level with your cut decides the leg length (with the planned neck and head).
+  cutPrediction() {
+    const S = this.S; let best = null; const n = stemSizes();
+    for (let k = 1; k <= n; k++) {
+      const sz = stemSize(k); const fit = this.fitBroach(sz, S.targets.version, 0, 0); if (!fit.seated) continue;
+      const tc = this.shoulderToCut(fit.M, sz); if (!best || Math.abs(tc) < Math.abs(best.tc)) best = { k, sz, fit, tc };
+    }
+    if (!best) return null;
+    const r = this.reconstruction(best.fit.M, best.sz, this.plan.high, this.plan.headLen, this.plan.cupC); const L = Math.round(r.lld * 1000);
+    const leg = `leg ${L > 0 ? '+' : ''}${L} mm with the planned neck and head`;
+    const flush = Math.abs(best.tc) <= 0.003 ? 'sits level with this cut' : `comes closest to this cut (${mm(Math.abs(best.tc))} mm ${best.tc > 0 ? 'above' : 'below'} it)`;
+    return best.k === this.plan.stem ? `The templated size ${sizeLabel(best.k)} ${flush}: ${leg}.` : `Size ${sizeLabel(best.k)} ${flush}, not the templated ${sizeLabel(this.plan.stem)}. Sized to this cut: ${leg}.`;
+  },
+  // Where the final stem sits. Usually where the last broach sat. A collared stem stops when its collar meets the
+  // calcar: if the broach sat below your cut and the calcar was not planed, the stem sits that much prouder (longer leg).
+  collarLift() {
+    const S = this.S; if (!S.broach.M || !S.broach.sz || !S.neck.done || S.calcar.done || !neckOf(S.trial.high).collar) return 0;
+    return Math.max(0, -this.shoulderToCut(S.broach.M, S.broach.sz));
+  },
+  stemM() {
+    const S = this.S; const gap = S.fin.stem ? this.collarLift() : 0; if (gap < 0.0005) return S.broach.M;
+    const up = new THREE.Vector3(0, 1, 0).transformDirection(S.broach.M).normalize(); const n = this.neckPlane().n;
+    const s = gap * this.shaftD.dot(n) / (up.dot(n) || 1e-6);
+    return new THREE.Matrix4().makeTranslation(up.x * s, up.y * s, up.z * s).multiply(S.broach.M);
+  },
   // final stem and head (same position as the last broach) and their reduction
   showFinalStem() {
     const S = this.S, app = this.app;
     if (this.stemObj) app.femurGroup.remove(this.stemObj);
-    const st = stemMesh(S.broach.sz, S.trial.high, S.trial.headLen, S.fin.head ? S.trial.headD : 0, { headMat: S.trial.headMat }); st.matrixAutoUpdate = false; st.matrix.copy(S.broach.M);
+    const st = stemMesh(S.broach.sz, S.trial.high, S.trial.headLen, S.fin.head ? S.trial.headD : 0, { headMat: S.trial.headMat }); st.matrixAutoUpdate = false; st.matrix.copy(this.stemM());
     if (!S.fin.head) st.children.forEach(c => { if (c.geometry && c.geometry.type === 'SphereGeometry') c.visible = false; });
     app.femurGroup.add(st); this.stemObj = st;
     if (this.trialObj) { app.femurGroup.remove(this.trialObj); this.trialObj = null; }
@@ -1064,12 +1107,13 @@ Object.assign(Procedure.prototype, {
   reduceFinal(byHand) {
     const S = this.S, app = this.app;
     if (!S.fin.stem || !S.fin.head) { app.ui.toast('Insert the final stem and impact the head first.'); return; }
-    const r = this.reconstruction(S.broach.M, S.broach.sz, S.trial.high, S.trial.headLen, this.cupC); S.recon = r;
+    const r = this.reconstruction(this.stemM(), S.broach.sz, S.trial.high, S.trial.headLen, this.cupC); S.recon = r;
     S.fin.reduced = true; S.trial.reduced = true; S.tension = r.lld * 1000 * 0.8 + r.offset * 1000 * 0.3;
     app.rig.headF.copy(r.headF); app.rig.joint.copy(this.cupC);
     if (byHand) this.animatePose({ shift: new THREE.Vector3() }, 0.25); else this.animatePose({ flex: 30, add: 5, rot: 10, knee: 40, shift: new THREE.Vector3() }, 1.0);
     S.stabHand = null;
-    this.setResult('final', [{ l: 'good', t: 'Final implants reduced. Repeat the stability tests: 90° flexion with adduction and internal rotation, then extension with external rotation.' }, ...this.reconFeedback(r, S.tension).filter(f => f.l !== 'good')]);
+    const lift = this.collarLift(); const collar = lift > 0.001 ? [{ l: lift > 0.004 ? 'bad' : 'warn', t: `The collar rests on the calcar ${mm(lift)} mm above where the broach sat: the stem stands ${mm(lift)} mm proud and the leg is that much longer than at the trial. Plane the calcar flush with the broach before a collared stem.` }] : [];
+    this.setResult('final', [{ l: 'good', t: 'Final implants reduced. Repeat the stability tests: 90° flexion with adduction and internal rotation, then extension with external rotation.' }, ...collar, ...this.reconFeedback(r, S.tension).filter(f => f.l !== 'good')]);
   },
   reconFeedback(r, tension) {
     const fb = []; const L = r.lld * 1000, O = r.offset * 1000;

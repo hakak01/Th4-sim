@@ -5,7 +5,7 @@ import { stemSize, stemMesh, cupMesh, reamerMesh, scalpelMesh, charnleyMesh, hea
 import { instName, sawName } from './systems.js';
 export { stemSize };
 import { sampleVol } from './assets.js';
-import { keepOutOfBone, isBoneRetractor } from './boneclear.js';
+import { keepOutOfBone, isBoneRetractor, pinEntry } from './boneclear.js';
 
 const M = {
   steel: () => new THREE.MeshStandardMaterial({ color: 0xc9ced3, metalness: 0.9, roughness: 0.28 }),
@@ -370,8 +370,10 @@ export class Instruments {
     else if (trayDist < 0.45 || !info.keep) { this.home(it); return; }
     else { it.state = 'placed'; it.parentKind = 'world'; }
     this.selected = it;
-    // a Hohmann or bone spike rests on the bone surface: it never goes into bone
+    // a Hohmann rests on the bone surface: it never goes into bone
     if (isBoneRetractor(it) && it.parentKind !== 'world' && keepOutOfBone(app, it) > 0) body = app.patient.worldToLocal(this.tipWorld(it));
+    // a Steinmann pin goes into bone: it is judged where it enters the bone
+    if (it.kind === 'pin' && it.parentKind !== 'world') body = pinEntry(app, it).p;
     if (it.kind === 'hohmann' && inHip) this.seatHohmann(it, body);
     P.onDrop && P.onDrop(it, body);
   }

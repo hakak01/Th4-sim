@@ -34,7 +34,7 @@ Start: `index.html` → `js/main.js`. Hosted as static files (`netlify.toml`, `_
 - `implants.js` – stem, cup, reamer, saw and other meshes; femoral canal fit model.
 - `systems.js` – implant systems (CORAIL/PINNACLE, ACCOLADE II/TRIDENT II, POLARSTEM/R3, LATITUD, generic) with sources.
 - `instruments.js` – instruments you pick up, the tray, where they go when let go.
-- `boneclear.js` – keeps a Hohmann or Steinmann pin out of bone when it is put down (rests on the surface).
+- `boneclear.js` – keeps a Hohmann out of bone when it is put down (rests on the surface); where a Steinmann pin enters bone.
 - `retract.js` – retraction state: Charnley, hand pulls, deep retraction.
 - `structures.js` – names, groups and notes for structures; show/hide/see-through; bone landmarks for touch labels.
 - `labels.js` – floating name labels with leader lines that never cover the anatomy.

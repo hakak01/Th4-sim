@@ -1,5 +1,6 @@
-// Retractors that rest on bone: a Hohmann or a Steinmann pin (bone spike) that is put down with its tip or blade
-// inside the pelvis or femur is lifted out, the shortest way, until it lies on the bone surface. Its angle is kept.
+// Retractors and bone: a Hohmann that is put down with its tip or blade inside the pelvis or femur is moved out
+// until it lies on the bone surface (its angle is kept). A Steinmann pin is meant to go into bone: it stays where
+// it is put, and its checks use the point where it enters the bone (pinEntry).
 import * as THREE from 'three';
 import { sampleVol } from './assets.js';
 
@@ -12,27 +13,36 @@ function points(kind) {
     for (let y = 0; y <= 0.23; y += 0.005) p.push(new THREE.Vector3(0, y, y < 0.07 ? 0 : -0.006));
     for (let y = 0.02; y <= 0.07; y += 0.005) { p.push(new THREE.Vector3(0.011, y, 0)); p.push(new THREE.Vector3(-0.011, y, 0)); }
     for (let y = 0.004; y < 0.02; y += 0.004) { const w = 0.011 * y / 0.02; p.push(new THREE.Vector3(w, y, 0)); p.push(new THREE.Vector3(-w, y, 0)); }
-  } else if (kind === 'pin') {
-    for (let y = 0; y <= 0.156; y += 0.004) p.push(new THREE.Vector3(0, y, 0));
   }
   return p;
 }
-const PTS = { hohmann: points('hohmann'), pin: points('pin') };
+const PTS = { hohmann: points('hohmann') };
 
 export function isBoneRetractor(it) { return !!PTS[it.kind]; }
+
+// signed distance to bone (negative inside), body frame; reamed and resected bone does not count
+function boneSD(app) {
+  const P = app.proc, femVol = app.assets.vols.femur, Fi = app.rig.Mfem.clone().invert(), f = new THREE.Vector3();
+  return (b) => { let d = P.hipSD(b); f.copy(b).applyMatrix4(Fi); if (!P.removedFem(f)) d = Math.min(d, sampleVol(femVol, f.x, f.y, f.z)); return d; };
+}
+
+// where a pin enters the bone (body frame): walk from the tip back up the shaft to the bone surface.
+// A pin that is not in bone gives its tip. Also returns how deep the tip is (m, along the shaft).
+export function pinEntry(app, it) {
+  const sd = boneSD(app); it.obj.updateMatrixWorld(true);
+  const toB = new THREE.Matrix4().copy(app.patient.matrixWorld).invert(), M = new THREE.Matrix4().multiplyMatrices(toB, it.obj.matrixWorld);
+  const at = (y) => new THREE.Vector3(0, y, 0).applyMatrix4(M);
+  if (sd(at(0)) >= 0) return { p: at(0), depth: 0 };
+  for (let y = 0.001; y <= 0.15; y += 0.001) if (sd(at(y)) >= 0) return { p: at(y), depth: y };
+  return { p: at(0.15), depth: 0.15 };
+}
 
 // move the instrument out of bone; returns how far it moved (m)
 // First try drawing it back along its own shaft (as you would pull it out); if the shaft itself crosses bone,
 // lift it the shortest way out instead. The smaller move wins.
 export function keepOutOfBone(app, it) {
   const pts = PTS[it.kind]; if (!pts) return 0;
-  const P = app.proc, o = it.obj, femVol = app.assets.vols.femur;
-  const Fi = app.rig.Mfem.clone().invert(), f = new THREE.Vector3();
-  const sd = (b) => { // signed distance to bone (negative inside), body frame; reamed and resected bone does not count
-    let d = P.hipSD(b);
-    f.copy(b).applyMatrix4(Fi); if (!P.removedFem(f)) d = Math.min(d, sampleVol(femVol, f.x, f.y, f.z));
-    return d;
-  };
+  const o = it.obj, sd = boneSD(app);
   o.updateMatrixWorld(true); app.patient.updateMatrixWorld(true);
   const toB = new THREE.Matrix4().copy(app.patient.matrixWorld).invert();
   const M0 = new THREE.Matrix4().multiplyMatrices(toB, o.matrixWorld); // instrument -> body

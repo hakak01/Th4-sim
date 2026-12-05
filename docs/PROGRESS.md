@@ -68,15 +68,17 @@
   and are added to `Procedure.prototype` / `HAND` as before. Checked: ESLint finds no undefined names; in a headless
   browser the page loads with no script errors, `Procedure.prototype` has the same 264 methods with the same code, and
   a run through all 22 steps with the panel buttons gives the same final case state and feedback as before the split.
-- Hohmann retractors and Steinmann pins (bone spikes) no longer go into bone (js/boneclear.js keepOutOfBone).
-  When one is put down (by hand, or by "Place for me"), every point of its tip, blade and shaft is checked against
-  the pelvis and femur distance volumes (reamed bone and the cut-off head/neck do not count). If any point is inside,
-  it is first drawn back along its own shaft until it is clear (as you would pull it out); if the shaft itself crosses
-  bone, it is lifted the shortest way out instead. Its angle is kept, and the tip ends resting on the bone surface
-  (0.8 mm off), so it still counts as "on bone" for the retractor checks.
-  Tested headless: a Hohmann and a pin dropped with the tip 8 mm deep in the pelvis came back 14 mm along the shaft,
-  tip 0.9 mm off bone, seated posteriorly; "Place for me" retractors all clear of bone (0.8–1.1 mm) and all seated;
-  a Hohmann dropped across the femoral neck lifted clear and stays on the femur.
+- Hohmann retractors no longer go into bone (js/boneclear.js keepOutOfBone). When one is put down (by hand, or by
+  "Place for me"), every point of its tip, blade and shaft is checked against the pelvis and femur distance volumes
+  (reamed bone and the cut-off head/neck do not count). If any point is inside, it is first drawn back along its own
+  shaft until clear (as you would pull it out); if the shaft itself crosses bone, it is lifted the shortest way out.
+  Its angle is kept, and the tip rests on the bone surface (0.8 mm off), so it still counts as "on bone".
+- Steinmann pins (bone spikes) do go into bone: a pin stays where it is put, and the retractor checks (position round
+  the rim, danger zone) use the point where it enters the bone (pinEntry), not its buried tip. "Place for me" drives
+  the superior pin 15 mm into the ilium.
+  Tested headless: a Hohmann dropped with the tip 8 mm deep in the pelvis came out with the tip 1 mm off bone; a pin
+  dropped the same way stayed 13 mm in bone; "Place for me" Hohmanns all clear of bone (0.8–1.1 mm) and seated, the
+  superior pin 15 mm in bone and seated; a Hohmann dropped across the femoral neck lifted clear and stays on the femur.
 
 ## Known limits
 - Knee bends about one fixed axis: around 120° flexion there is a small gap between tibia and condyles.
@@ -95,7 +97,8 @@
 - Only one canal-finder hole is shown: a redirect replaces the drawn hole with the new track. The box removes bone from
   4 mm above its entry down; on a steeply sloping part of the cut the box corners may leave a small ledge.
 - Box chisel and canal finder locks tested headless only (simulated hand).
-- Hohmanns and pins are kept out of bone only when put down; while held in the hand they can still pass into bone.
+- Hohmanns are kept out of bone only when put down; while held in the hand they can still pass into bone.
+- A pin can be pushed into bone to any depth (no limit and no hammering needed).
 
 ## Still estimated ("approx." in the menu)
 - Stem width and thickness for every brand (shared canal-fit model).

@@ -61,6 +61,7 @@
   then ±5 mm / ±6° shaking every frame between 4 blows → chisel and box moved 0.000 mm / 0.000°. Canal finder pushed
   in 100 mm with the same shaking → entry 1 mm from the box floor point, direction 0.1° from the aim, hole and finder
   0.000 mm off the track; withdraw frees it, redirect works. Panel buttons unchanged.
+  Merged into main (PR #8, 2026-12-05).
 
 ## Known limits
 - Knee bends about one fixed axis: around 120° flexion there is a small gap between tibia and condyles.
@@ -99,5 +100,9 @@
 - Check the saw lock on Quest 3: does the blade feel held in the cut; are 3 cm / 25° good release limits?
 - Check the box chisel and canal finder on Quest 3: is 0.25 s of averaging right; is 15 mm a good pull-back to free
   the canal finder.
+- Optional: give the broach and the final stem the same hold as the box chisel and canal finder (steady aim at the first
+  blow, then held in the track). The broach already follows the prepared track within about 2° (trackAngles in hand.js),
+  but its first position still comes from the raw hand pose at the first blow.
+- Optional: draw every canal-finder track, not only the last one, so a redirect shows the old hole too.
 
 Teaching model only. Not for clinical decisions. Product names belong to their owners (see CREDITS.txt).

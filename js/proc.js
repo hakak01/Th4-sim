@@ -145,6 +145,9 @@ export class Procedure {
     if (this.frag) this.updateFragment(); if (this.teresBand || (this.S.head.teresIntact && this.S.dislocated)) this.updateTeres();
     const sa = this.S.dislocated && !this.S.trial.reduced && !this.S.fin.reduced ? 1 : 0;
     if (G.uStretchAll.value !== sa) { G.uStretchAll.value = sa; this.app.tissueChanged && this.app.tissueChanged(); }
+    // muscles part into a pelvic and a femoral piece over 0.6 s as the hip comes out (and join again on reduction)
+    const sh = G.uSharp.value, sh1 = sa ? Math.min(1, sh + dt / 0.6) : Math.max(0, sh - dt / 0.6);
+    if (sh1 !== sh) { G.uSharp.value = sh1; this.app.tissueChanged && this.app.tissueChanged(); }
   }
   setResult(id, fb) {
     if (this.restoring) return;

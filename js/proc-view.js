@@ -19,7 +19,7 @@ export const VIEW = {
     G.uZoneOn.value = v.zone ? 1 : 0;
     this.setZoneMask(v.mask ?? 0xffffff);
     if (moveCam) this._postDir = null;
-    G.uStretchAll.value = this.S.dislocated && !this.S.trial.reduced && !this.S.fin.reduced ? 1 : 0;
+    G.uStretchAll.value = this.S.dislocated && !this.S.trial.reduced && !this.S.fin.reduced ? 1 : 0; G.uSharp.value = G.uStretchAll.value;
     this.zoneKind = v.zone || null; this.zoneV = v; this._zoneKey = null;
     // acetabulum: the retracted wound stays over the pelvis while the femur is held forward;
     // femur: the wound follows the delivered femur and the retractors part every layer down to the neck

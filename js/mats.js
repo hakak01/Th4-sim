@@ -16,11 +16,13 @@ export const G = { // global uniforms shared by every tissue
   uDangerOn: { value: 0 }, uDangerScale: { value: 1 }, // green / yellow / red safety map on the pelvis around the acetabulum
   uStretchAll: { value: 0 }, // femur dislocated: muscle sheets stretched between pelvis and femur are not drawn
   uStretchLim: { value: 1.69 }, // (squared) stretch above which they are dropped: 1.3 times their length
+  uSharp: { value: 0 }, // femur dislocated (0..1): each muscle vertex goes with the bone it is mostly tied to, so a muscle parts
+  // cleanly into a pelvic piece and a femoral piece instead of tearing into strips
 };
 
 const SKIN_VS_HEAD = /* glsl */`
 attribute vec2 skw; attribute float ins; attribute vec2 dng; varying vec2 vDng; uniform int uZoneMask;
-uniform mat4 uFem; uniform mat4 uTib;
+uniform mat4 uFem; uniform mat4 uTib; uniform float uSharp;
 uniform float uRel; uniform vec3 uRelV; uniform float uRelLo; uniform vec2 uRelZ; uniform float uCutDepthMul; uniform float uAnchor; uniform vec3 uAnchorC; uniform float uAnchorOn; uniform float uZoneSup; uniform float uZoneSkin; uniform float uKind;
 varying vec3 vRest; varying float vCutSD; varying float vCutS; varying float vCutZ; varying float vCutOpen; varying float vIns; varying vec3 vBody; varying float vZoneE; varying float vZoneH;
 ${CUT_GLSL}
@@ -135,6 +137,7 @@ export function tissueMaterial(kind, opts = {}) {
         float relW=uRel*smoothstep(uRelLo,0.95,ins)*smoothstep(uRelZ.x-0.003,uRelZ.x+0.001,position.z)*(1.-smoothstep(uRelZ.y-0.001,uRelZ.y+0.003,position.z));
         float wf=skw.x*(1.-relW); float wt=skw.y;
         if(uAnchorOn*uAnchor>0. && uCN>1){ float anc=uAnchorOn*uAnchor*(1.-smoothstep(0.05,0.15,cD)); wf*=1.-anc; wt*=1.-anc; }
+        if(uSharp>0. && uKind>2.5 && uKind<5.5){ float pw=1.+29.*uSharp; float a0=pow(max(1.-wf-wt,0.),pw), a1=pow(wf,pw), a2=pow(wt,pw); float sw=max(a0+a1+a2,1e-6); wf=a1/sw; wt=a2/sw; }
         float wp=1.-wf-wt;
         vec3 objectNormal = wp*normal + wf*(mat3(uFem)*normal) + wt*(mat3(uTib)*normal);
         #ifdef USE_TANGENT

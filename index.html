@@ -194,6 +194,9 @@ input[type=range]{width:100%;accent-color:var(--accent);}
     <h2>Posterior THA Trainer</h2>
     <p>Practice mode shows hints, the reference line and feedback after each action. Test mode hides them until the end, then the report lists every error, warning and restart.</p>
     <button id="mContinue" class="primary">Continue saved case</button>
+    <div class="sys"><label for="mStep">Practise one step</label><select id="mStep"></select>
+      <div class="info"><span class="note">A new case opens at this step. Every step before it is done for you to the plan (template sizes, target angles), so you start from an ideal situation.</span></div>
+      <div class="row"><button id="mStepP">Start at this step: Practice</button><button id="mStepT">Start at this step: Test</button></div></div>
     <div class="sys"><label for="mSys">Implant system for new cases</label><select id="mSys"></select><div class="info" id="mSysInfo"></div></div>
     <div class="row sound"><label>Sound <input id="mVol" type="range" min="0" max="1" step="0.05"></label><label><input id="mMute" type="checkbox"> Mute</label><label>Vibration <input id="mVib" type="range" min="0" max="1" step="0.25"></label></div>
     <div class="row"><button id="mPractice">New case: Practice</button><button id="mTest">New case: Test</button></div>

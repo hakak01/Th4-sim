@@ -39,6 +39,7 @@ Start: `index.html` → `js/main.js`. Hosted as static files (`netlify.toml`, `_
 - `labels.js` – floating name labels with leader lines that never cover the anatomy.
 - `ui.js` – page UI: step rail, step card, controls, drawing and tapping on the 3D view.
 - `session.js` – practice/test mode, saving and continuing a case, main menu.
+- `stepstart.js` – "Practise one step": a new case opened at any step, with every earlier step done to the plan.
 - `inspect.js` – "Pelvis out" (screw quadrants) and "Body out" (whole model lifted off the bed).
 - `xray.js` – simulated AP pelvis radiograph and the final report.
 - `vr.js` – Quest 3 controls: grabbing, cutting, touching, wrist menu.

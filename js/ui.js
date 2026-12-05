@@ -33,6 +33,13 @@ export class UI {
     $('brandSys').textContent = 'right hip · lateral decubitus' + (branded() ? ` · ${SYS().stem.name} + ${SYS().cup.name}` : '');
     $('mPractice').onclick = () => app.session.newCase('practice');
     $('mTest').onclick = () => app.session.newCase('test');
+    // practise one step: a new case starts at the chosen step, with the earlier steps done to the plan
+    if ($('mStep')) {
+      $('mStep').innerHTML = app.proc.steps.map((s, i) => `<option value="${s.id}">${i + 1}. ${s.title}</option>`).join('');
+      $('mStep').value = app.session.startAt || app.proc.steps[Math.min(1, app.proc.steps.length - 1)].id;
+      $('mStepP').onclick = () => app.session.newCase('practice', $('mStep').value);
+      $('mStepT').onclick = () => app.session.newCase('test', $('mStep').value);
+    }
     $('mClose').onclick = () => this.hideMenu();
     // sound and vibration settings
     const snd = app.sound;

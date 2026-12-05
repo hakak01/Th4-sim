@@ -35,6 +35,7 @@ export class Session {
     this.testRun = q.has('test');
     if (q.get('mode') === 'test' || q.get('mode') === 'practice') this.mode = q.get('mode');
     this.fresh = q.has('new');
+    this.startAt = this.fresh ? q.get('start') : null; // a new case that starts at this step id
     this.saved = this.fresh ? null : this.read();
     if (this.fresh) this.clear();
     setInterval(() => this.save(), 15000);
@@ -78,9 +79,11 @@ export class Session {
     const P = this.app.proc; const st = P.steps[P.cur];
     P.redo(); this.save(); // the undo itself is written to the report
   }
-  newCase(mode) {
+  // a new case; with startId, every step before that step is done to the plan so you can practise that step
+  newCase(mode, startId) {
     this.blockSave = true; this.clear();
     const u = new URL(location.href); u.searchParams.set('mode', mode); u.searchParams.set('new', '1'); u.searchParams.delete('test');
+    if (startId) u.searchParams.set('start', startId); else u.searchParams.delete('start');
     const s = this.app.renderer.xr.getSession(); if (s) s.end().catch(() => {});
     setTimeout(() => { location.href = u.toString(); }, 150);
   }

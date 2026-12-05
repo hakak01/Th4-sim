@@ -5,6 +5,7 @@ import { stemSize, stemMesh, cupMesh, reamerMesh, scalpelMesh, charnleyMesh, hea
 import { instName, sawName } from './systems.js';
 export { stemSize };
 import { sampleVol } from './assets.js';
+import { keepOutOfBone, isBoneRetractor } from './boneclear.js';
 
 const M = {
   steel: () => new THREE.MeshStandardMaterial({ color: 0xc9ced3, metalness: 0.9, roughness: 0.28 }),
@@ -353,7 +354,7 @@ export class Instruments {
     // a saw or reamer that is put down stops sounding at once
     const app = this.app, P = app.proc; it.held = false; app.sound && app.sound.stopAll(); const o = it.obj; o.updateMatrixWorld(true);
     if (it.id === 'saw' && P.sawPass) P.endSawPass(); // a saw put down leaves its cut: the next cut starts afresh
-    const tip = this.tipWorld(it); const body = app.patient.worldToLocal(tip.clone());
+    const tip = this.tipWorld(it); let body = app.patient.worldToLocal(tip.clone());
     const femurRest = body.clone().applyMatrix4(app.rig.Mfem.clone().invert());
     const inFem = sampleVol(app.assets.vols.femur, femurRest.x, femurRest.y, femurRest.z) < 0.003 && !P.removedFem(femurRest);
     const inHip = sampleVol(app.assets.vols.hip, body.x, body.y, body.z) < 0.003;
@@ -369,6 +370,8 @@ export class Instruments {
     else if (trayDist < 0.45 || !info.keep) { this.home(it); return; }
     else { it.state = 'placed'; it.parentKind = 'world'; }
     this.selected = it;
+    // a Hohmann or bone spike rests on the bone surface: it never goes into bone
+    if (isBoneRetractor(it) && it.parentKind !== 'world' && keepOutOfBone(app, it) > 0) body = app.patient.worldToLocal(this.tipWorld(it));
     if (it.kind === 'hohmann' && inHip) this.seatHohmann(it, body);
     P.onDrop && P.onDrop(it, body);
   }

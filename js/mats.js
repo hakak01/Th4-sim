@@ -16,11 +16,13 @@ export const G = { // global uniforms shared by every tissue
   uDangerOn: { value: 0 }, uDangerScale: { value: 1 }, // green / yellow / red safety map on the pelvis around the acetabulum
   uStretchAll: { value: 0 }, // femur dislocated: muscle sheets stretched between pelvis and femur are not drawn
   uStretchLim: { value: 1.69 }, // (squared) stretch above which they are dropped: 1.3 times their length
+  uSharp: { value: 0 }, // femur dislocated (0..1): each muscle vertex goes with the bone it is mostly tied to, so a muscle parts
+  // cleanly into a pelvic piece and a femoral piece instead of tearing into strips
 };
 
 const SKIN_VS_HEAD = /* glsl */`
 attribute vec2 skw; attribute float ins; attribute vec2 dng; varying vec2 vDng; uniform int uZoneMask;
-uniform mat4 uFem; uniform mat4 uTib;
+uniform mat4 uFem; uniform mat4 uTib; uniform float uSharp;
 uniform float uRel; uniform vec3 uRelV; uniform float uRelLo; uniform vec2 uRelZ; uniform float uCutDepthMul; uniform float uAnchor; uniform vec3 uAnchorC; uniform float uAnchorOn; uniform float uZoneSup; uniform float uZoneSkin; uniform float uKind;
 varying vec3 vRest; varying float vCutSD; varying float vCutS; varying float vCutZ; varying float vCutOpen; varying float vIns; varying vec3 vBody; varying float vZoneE; varying float vZoneH;
 ${CUT_GLSL}
@@ -72,10 +74,19 @@ uniform float uCavOn; uniform mat4 uCavM; uniform vec4 uCavA; uniform vec4 uCavB
 uniform vec4 uSph[12]; uniform vec3 uSphA[12]; uniform int uSphN;
 uniform float uBoxOn; uniform mat4 uBoxM; uniform vec3 uBoxH;
 uniform float uCylOn; uniform vec3 uCylA; uniform vec3 uCylB; uniform float uCylR;
-uniform float uKerfOn; uniform vec3 uKerfP; uniform vec3 uKerfN; uniform vec3 uKerfU; uniform float uKerfExt;
+uniform int uKerfN; uniform vec4 uKerfP[4]; uniform vec4 uKerfNr[4]; uniform vec3 uKerfU[4]; // saw kerfs (P.w = how far the cut has gone along U; Nr.w = 1: part of a finished cut, kept only lateral to the vertical cut)
+uniform float uNeckOnK; uniform vec3 uNeck2PK; uniform vec3 uNeck2NK;
+uniform float uBladeOn; uniform vec3 uBladeP; uniform vec3 uBladeN; uniform vec3 uBladeU; // where the saw blade in your hand meets the bone
+uniform int uNkN; uniform vec3 uNkP[4]; uniform vec3 uNkNr[4]; uniform float uNkMode; // neck cut faces: the other cuts (1: hide where they removed bone, 2: show only there)
 bool boxCut(vec3 p){ if(uBoxOn<0.5) return false; vec3 q=(uBoxM*vec4(p,1.)).xyz; return abs(q.x)<uBoxH.x && abs(q.z)<uBoxH.z && q.y<0.004 && q.y>-uBoxH.y; }
 bool cylCut(vec3 p){ if(uCylOn<0.5) return false; vec3 ab=uCylB-uCylA; float t=clamp(dot(p-uCylA,ab)/max(dot(ab,ab),1e-9),0.,1.); return length(p-(uCylA+ab*t))<uCylR; }
-bool kerfCut(vec3 p){ if(uKerfOn<0.5) return false; return abs(dot(p-uKerfP,uKerfN))<0.0009 && dot(p-uKerfP,uKerfU)<uKerfExt; }
+bool kerfSkip(int i, vec3 p){ return uKerfNr[i].w>0.5 && uNeckOnK>0.5 && dot(p-uNeck2PK,uNeck2NK)>-0.0005; }
+bool kerfCut(vec3 p){ for(int i=0;i<4;i++){ if(i>=uKerfN) break; if(kerfSkip(i,p)) continue; vec3 d=p-uKerfP[i].xyz; if(abs(dot(d,uKerfNr[i].xyz))<0.0009 && dot(d,uKerfU[i])<uKerfP[i].w) return true; } return false; }
+// saw mark: bone dust and blood along the edges of a kerf (1 at the kerf, 0 from 3 mm away)
+float kerfMark(vec3 p){ float m=0.; for(int i=0;i<4;i++){ if(i>=uKerfN) break; if(kerfSkip(i,p)) continue; vec3 d=p-uKerfP[i].xyz; if(dot(d,uKerfU[i])<uKerfP[i].w+0.0015) m=max(m,1.-smoothstep(0.0009,0.003,abs(dot(d,uKerfNr[i].xyz)))); } return m; }
+// the line where the blade in your hand meets the bone, ahead of the teeth
+float bladeLine(vec3 p){ if(uBladeOn<0.5) return 0.; vec3 d=p-uBladeP; float u=dot(d,uBladeU); if(u<-0.004 || u>0.095) return 0.; vec3 w=cross(uBladeN,uBladeU); if(abs(dot(d,w))>0.03) return 0.; return 1.-smoothstep(0.00035,0.0008,abs(dot(d,uBladeN))); }
+bool nkAbove(vec3 p){ for(int i=0;i<4;i++){ if(i>=uNkN) break; if(dot(p-uNkP[i],uNkNr[i])>0.) return true; } return false; }
 `;
 export function csgUniforms() {
   const S = []; const A = []; for (let i = 0; i < 12; i++) { S.push(new THREE.Vector4()); A.push(new THREE.Vector3()); }
@@ -83,7 +94,9 @@ export function csgUniforms() {
     uSph: { value: S }, uSphA: { value: A }, uSphN: { value: 0 },
     uBoxOn: { value: 0 }, uBoxM: { value: new THREE.Matrix4() }, uBoxH: { value: new THREE.Vector3(0.006, 0.02, 0.006) },
     uCylOn: { value: 0 }, uCylA: { value: new THREE.Vector3() }, uCylB: { value: new THREE.Vector3() }, uCylR: { value: 0.0045 },
-    uKerfOn: { value: 0 }, uKerfP: { value: new THREE.Vector3() }, uKerfN: { value: new THREE.Vector3(1, 0, 0) }, uKerfU: { value: new THREE.Vector3(0, 1, 0) }, uKerfExt: { value: 0 },
+    uKerfN: { value: 0 }, uKerfP: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uKerfNr: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(1, 0, 0, 0)) }, uNeckOnK: { value: 0 }, uNeck2PK: { value: new THREE.Vector3() }, uNeck2NK: { value: new THREE.Vector3(1, 0, 0) }, uKerfU: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(0, 1, 0)) },
+    uBladeOn: { value: 0 }, uBladeP: { value: new THREE.Vector3() }, uBladeN: { value: new THREE.Vector3(1, 0, 0) }, uBladeU: { value: new THREE.Vector3(0, 1, 0) },
+    uNkN: { value: 0 }, uNkP: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uNkNr: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(0, 0, 1)) }, uNkMode: { value: 0 },
   };
 }
 const FRAG_HEAD = /* glsl */`
@@ -135,6 +148,7 @@ export function tissueMaterial(kind, opts = {}) {
         float relW=uRel*smoothstep(uRelLo,0.95,ins)*smoothstep(uRelZ.x-0.003,uRelZ.x+0.001,position.z)*(1.-smoothstep(uRelZ.y-0.001,uRelZ.y+0.003,position.z));
         float wf=skw.x*(1.-relW); float wt=skw.y;
         if(uAnchorOn*uAnchor>0. && uCN>1){ float anc=uAnchorOn*uAnchor*(1.-smoothstep(0.05,0.15,cD)); wf*=1.-anc; wt*=1.-anc; }
+        if(uSharp>0. && uKind>2.5 && uKind<5.5){ float pw=1.+29.*uSharp; float a0=pow(max(1.-wf-wt,0.),pw), a1=pow(wf,pw), a2=pow(wt,pw); float sw=max(a0+a1+a2,1e-6); wf=a1/sw; wt=a2/sw; }
         float wp=1.-wf-wt;
         vec3 objectNormal = wp*normal + wf*(mat3(uFem)*normal) + wt*(mat3(uTib)*normal);
         #ifdef USE_TANGENT
@@ -173,7 +187,7 @@ export function tissueMaterial(kind, opts = {}) {
           float dR=determinant(Rg);
           if(dR>1e-30){ mat2 A=inverse(Rg)*Bg; float tr=A[0][0]+A[1][1]; float dt=determinant(A); float lmax=0.5*(tr+sqrt(max(tr*tr-4.*dt,0.)));
             if(lmax>(sAll ? uStretchLim : ${(STRETCH_MAX * STRETCH_MAX).toFixed(1)})) discard; } }
-        bool rmv = uNeckOn>0.5 && dot(vRest-uNeckP,uNeckN)>0. && dot(vRest-uNeck2P,uNeck2N)>0.;
+        bool rmv = uNeckOn>0.5 && dot(vRest-uNeck2P,uNeck2N)>0. && (dot(vRest-uNeckP,uNeckN)>0. || nkAbove(vRest)); // nk: earlier, higher cuts
         if(uNeckKeep>0.5){ if(!rmv) discard; } else if(rmv) discard;
         if(kerfCut(vRest) || boxCut(vRest) || cylCut(vRest)) discard;
         if(uCavOn>0.5 && stemSdf((uCavM*vec4(vRest,1.)).xyz,uCavA,uCavB)<0.) discard;
@@ -186,8 +200,11 @@ export function tissueMaterial(kind, opts = {}) {
           vec3 red=vec3(0.86,0.16,0.12), yel=vec3(0.96,0.76,0.16), grn=vec3(0.20,0.74,0.36);
           vec3 c=mix(red,yel,smoothstep(8.5,11.5,d)); c=mix(c,grn,smoothstep(13.5,16.5,d));
           diffuseColor.rgb=mix(diffuseColor.rgb,c,0.6*vDng.y); }
+        if(uKind==6. && uKerfN>0){ float km=kerfMark(vRest); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(0.62,0.20,0.14),vec3(0.42,0.07,0.05),km),0.9*km);
+          if(!gl_FrontFacing) diffuseColor.rgb=vec3(0.50,0.16,0.11); } // seen through a kerf: cancellous bone and marrow, not the white surface
+        if(uKind==6.){ float bl=bladeLine(vRest); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.10,0.95,0.85),0.95*bl); }
         diffuseColor.rgb=pow(diffuseColor.rgb,vec3(2.2));
-        if(!gl_FrontFacing){ diffuseColor.rgb*= (uKind==3.||uKind==4.)? vec3(0.62,0.28,0.25):vec3(0.55); }
+        if(!gl_FrontFacing && !(uKind==6. && uKerfN>0)){ diffuseColor.rgb*= (uKind==3.||uKind==4.)? vec3(0.62,0.28,0.25):vec3(0.55); }
         diffuseColor.a*=uFade;`);
   };
   mat.customProgramCacheKey = () => 'tissue2_' + kind + (opts.side === THREE.DoubleSide ? 'd' : '') + (opts.zone ? 'z' : '');
@@ -269,6 +286,7 @@ export function boneFaceMaterial(volTex, vol, extraFrag = '') {
         if(uClipOn>0.5 && dot(vRest-uClipP,uClipN)<0.) discard;
         if(uCavOn>0.5 && stemSdf((uCavM*vec4(vRest,1.)).xyz,uCavA,uCavB)<0.) discard;
         if(boxCut(vRest) || cylCut(vRest)) discard;
+        if(uNkMode>0.5){ bool ab=nkAbove(vRest); if(uNkMode<1.5 ? ab : !ab) discard; }
         for(int i=0;i<12;i++){ if(i>=uSphN) break; if(float(i)==uSelf) continue;
           vec3 d=vRest-uSph[i].xyz; float r=uSph[i].w; if(dot(d,d)<r*r-1e-7) discard; float hh=dot(d,uSphA[i]); if(hh>0. && dot(d,d)-hh*hh<r*r-1e-7) discard; }
         ${extraFrag}`)

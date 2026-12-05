@@ -82,6 +82,36 @@
   Tested headless: starting at each of steps 2–22 gives "good" for every earlier step (no warnings) with CORAIL; a
   start at step 22 has no warnings with all five systems; a saved case restores at the same step; no script errors.
 
+- Session 2026-12-05 (branch ccr-166f8ca1-0iy8tq), from user feedback after VR use:
+  - VR tags: the instrument readout, touch name and leg tag no longer sit over the hand; they float in a row above
+    the wound, facing you, the same size at any distance (js/labels.js hud).
+  - Dislocation: muscles crossing the joint part cleanly into a pelvic and a femoral piece (sharper skinning weights
+    while the hip is out, uniform uSharp in js/mats.js, mirrored in the picker) instead of stretching into strips.
+  - Retractors: taking out the Charnley, or putting down a Langenbeck that held an edge, lets that edge fall back
+    over 0.3 s (js/retract.js fallBack). Edges pulled by hand still stay until "Release pulls".
+  - Fat hidden in Structures stays hidden in the acetabular and later steps (the fat walls followed the step only).
+  - Screenshot: top-bar button, P key and VR wrist menu; saves a PNG of the 3D view (js/shot.js). In VR it is a
+    16:9 picture from your head, without the wrist menu or panels.
+  - Neck cut: a red-brown saw mark is left on the bone where the blade has cut and a teal line shows where the
+    running blade is; the cut face shows cancellous bone. Two-limb cut: a vertical limb at the trochanter and an
+    oblique limb meet (the cut is done when the two limbs cover the neck). The neck can be cut again lower in the
+    later femoral steps (head to trial: by hand with the saw, or the "Re-cut the neck 2 mm lower" button); up to 3
+    earlier cut planes are kept (js/proc-neck.js prevCuts, js/hand-neck.js).
+  - Removed head (js/head.js): an object on the tray (a back strip was added to the tray). It comes off the
+    corkscrew into your other hand, or onto the tray when the corkscrew goes back. Head gauge: a plate with holes
+    40–58 mm; pass the head through: the smallest hole it passes (the next smaller one stops it, with a buzz) is its
+    size. Panel backup: "Pass the head through the hole". Practice: set or randomise the head size (the pelvis does
+    not change); its true size is told after measuring in practice mode only.
+  - Reamer and cup introducer (js/acetaim.js): bone stops them (the dome cannot enter bone that has not been reamed;
+    a knock on contact and a buzz that grows as you push). The running reamer cuts in about 2 mm/s (1 mm/s in the
+    hard bone just under the surface) instead of following the hand. The cup stops on the reamed bed (press-fit is
+    left to the mallet). A second hand closed on the shaft steers the line (left hand on the shaft, right hand on
+    the handle and trigger). Angles float over the shaft: to the bed (coronal plane, seen from the foot), in the
+    sagittal plane (seen from above as the patient lies on the side), and the cup inclination / anteversion they give;
+    hide them with the wrist menu "Angles" or the step card button.
+  Tested headless (simulated hands): reamer pushed 30 mm past the bone without power stops at the surface; running,
+  it advances about 0.7–1 mm/s; cup stops on bone; head on tray, gauge passes/stops, save and restore keep the head.
+
 ## Known limits
 - Knee bends about one fixed axis: around 120° flexion there is a small gap between tibia and condyles.
 - Patella ratio 0.7 x knee angle is an estimate, not from a measured study.
@@ -101,6 +131,13 @@
 - Box chisel and canal finder locks tested headless only (simulated hand).
 - "Practise one step" is in the page menu only, not yet in the VR wrist menu (choose the step before entering VR).
   The ideal capsule line and reaming centre were tuned on this one anatomy model.
+
+- All of the 2026-12-05 changes were tested headless only; still to check on a Quest 3: tag row above the wound,
+  feel of the bone stop and the reaming speed, two-hand reamer, angle tag size and place, head gauge in the hand.
+- The two-hand hold steers the line only; the hand on the handle still sets where the reamer is.
+- The removed head can show a tiny sliver of cut face at its edge (cut faces are limited to spheres round the piece).
+- In the headless test browser, a page screenshot hangs once any instrument is picked up (also before these
+  changes); use app.shot (reads the WebGL picture) for test pictures.
 
 ## Still estimated ("approx." in the menu)
 - Stem width and thickness for every brand (shared canal-fit model).

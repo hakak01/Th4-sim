@@ -377,6 +377,7 @@ export class Picker {
     for (let k = 0; k < H; k++) if ((hD[k].w | 0) & lb) hs.push(k);
     const zoneOn = !!Z && Math.max(U.uZoneAffect.value * (U.uZoneMaskOk ? U.uZoneMaskOk.value : 1), U.uAnchorOn.value * G.uZoneSup.value * (pm.userData.src.userData.def.kind === 'skin' ? G.uZoneSkin.value : 1)) > 0.5;
     const anc = U.uAnchorOn.value * G.uAnchor.value, ac = G.uAnchorC.value;
+    const kd = src.userData.def.kind; const sharp = (kd === 'muscle' || kd === 'tendon' || kd === 'fascia') ? G.uSharp.value : 0, pw = 1 + 29 * sharp;
     let zx = 0, zy = 0, zz = 0, Dx = 0, Dy = 0, Dz = 0, Ux = 0, Uy = 0, Uz = 0, Vx = 0, Vy = 0, Vz = 0, ABx = 1, ABy = 1, ABz = 0;
     if (zoneOn) { zx = Z.C.x; zy = Z.C.y; zz = Z.C.z; Dx = Z.D.x; Dy = Z.D.y; Dz = Z.D.z; Ux = Z.U.x; Uy = Z.U.y; Uz = Z.U.z; Vx = Z.V.x; Vy = Z.V.y; Vz = Z.V.z; ABx = Z.AB.x; ABy = Z.AB.y; ABz = Z.AB.z; }
     for (let i = i0; i < i1; i++) {
@@ -386,6 +387,7 @@ export class Picker {
       if (rel > 0) { const t = Math.min(1, Math.max(0, (ins[i] / 255 - lo) / (0.95 - lo))); let r = rel * t * t * (3 - 2 * t); if (rz && rz.x > -9) r *= sstep(rz.x - 0.003, rz.x + 0.001, z0) * (1 - sstep(rz.y - 0.001, rz.y + 0.003, z0)); wf *= (1 - r); x += rv.x * r; y += rv.y * r; z += rv.z * r; }
       const hasQ = cd ? cutQueryJS(cd, x0, y0, z0, cq) : false;
       if (anc > 0 && hasQ) { const k = anc * (1 - sstep(0.05, 0.15, cq.d)); wf *= (1 - k); wt *= (1 - k); }
+      if (sharp > 0) { const a0 = Math.pow(Math.max(1 - wf - wt, 0), pw), a1 = Math.pow(wf, pw), a2 = Math.pow(wt, pw); const sw = Math.max(a0 + a1 + a2, 1e-6); wf = a1 / sw; wt = a2 / sw; } // as the shader (uSharp)
       if (cd) {
         if (hasQ && cq.s > 0 && cq.s < 1) {
           const side = cq.sd >= 0 ? 1 : -1; const mD = cd.maxDepth * dMul;

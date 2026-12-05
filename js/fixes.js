@@ -276,6 +276,8 @@ export const FIX = {
     const S = this.S; level = Math.max(0.004, level);
     if (level >= S.neck.level - 0.0005 && !S.neck.anyLevel) { this.app.ui.toast('A re-cut can only go lower: bone cannot be added back.'); return; }
     const d = S.neck.level - level;
+    if (S.neck.anyLevel) S.neck.prev = []; // practice: the bone was put back, so earlier cuts are gone
+    else if (plane) this.keepPrevCut(plane.p, plane.n); // an angled re-cut can leave part of the first cut
     if (plane) { S.neck.hand = { p: plane.p, n: plane.n }; S.neck.useHand = true; S.neck.angle = plane.angle; }
     else if (S.neck.useHand && S.neck.hand) S.neck.hand.p.addScaledVector(this.shaftD, -d);
     if (S.neck.vertHand) S.neck.vertHand.p.addScaledVector(this.shaftD, -d);
@@ -285,6 +287,7 @@ export const FIX = {
     this.reBroach(0); S.broach.size = Math.min(S.broach.size, this.plan.stem); // the stem no longer needs to be sized up to reach the cut
     this.app.instruments && this.app.instruments.rebuild && this.app.instruments.rebuild('broach');
     this.app.sound && this.app.sound.play('good');
+    if (this.steps[this.cur].id !== 'neck') this.app.ui.toast(`Neck cut again: now ${mm(level)} mm above the lesser trochanter (${mm(d)} mm lower).`);
     this.app.session && this.app.session.log('fix', practice ? `Neck cut again in practice at ${mm(level)} mm above the lesser trochanter` : `Neck re-cut ${mm(d)} mm lower (now ${mm(level)} mm above the lesser trochanter)`);
     this.app.ui.render(); this.app.vr && this.app.vr.refresh();
   },

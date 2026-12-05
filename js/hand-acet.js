@@ -152,6 +152,11 @@ export const HAND_ACET = {
   // ================= B11 reaming by hand =================
   reamFrame(it, d) {
     const S = this.S; const R = S.ream.size / 2000;
+    // bone stops the reamer; running, it cuts its way in slowly (acetaim.js)
+    { const t0 = this.toBody(d.tip), a0 = this.dirToBody(d.ax); const need = this.domeClear(t0, a0, R - 0.0002);
+      const hard0 = need > 0 && sampleVol(this.vol.hip, t0.x, t0.y, t0.z) > -0.0025;
+      this.boneStop(it, d, R, this.reamAllow(d, d.isHand || d.trigger, hard0, need)); }
+    this.aimShow(it, d);
     const tipB = this.toBody(d.tip), axB = this.dirToBody(d.ax); const c = tipB.clone().addScaledVector(axB, R);
     // contact: apex and a ring of points on the dome
     const pts = [tipB]; const a = new THREE.Vector3().crossVectors(axB, new THREE.Vector3(0.3, 0.5, 0.8).normalize()).normalize(), b = new THREE.Vector3().crossVectors(axB, a);
@@ -165,7 +170,8 @@ export const HAND_ACET = {
     const last = S.reams[S.reams.length - 1];
     const incl = Math.atan2(-axB.x, -axB.z) * R2D, antev = Math.asin(clamp(-axB.y, -1, 1)) * R2D;
     this._reamPending = true;
-    if (!last || last.size !== S.ream.size || last.c.distanceTo(c) > 0.0012 || last.ax.angleTo(axB) > 3 * D2R) {
+    if (!last || last.size !== S.ream.size || last.c.distanceTo(c) > 0.0004 || last.ax.angleTo(axB) > 3 * D2R) {
+      this._reamAdv = 0; // the bed has moved to where the reamer is
       const covers = (r) => { const d = r.c.clone().sub(c); const h = d.dot(axB); const rad = Math.sqrt(Math.max(0, d.lengthSq() - h * h)); return h > -(R - r.size / 2000) - 0.0003 && rad <= R - r.size / 2000 + 0.0006 && r.ax.angleTo(axB) < 6 * D2R; };
       S.reams = S.reams.filter(r => !covers(r));
       if (S.reams.length >= 12) S.reams.splice(S.reams.reduce((bi, r, i, a) => r.size < a[bi].size ? i : bi, 0), 1);
@@ -189,7 +195,9 @@ export const HAND_ACET = {
 
   // ================= B12 cup by hand =================
   cupFrame(it, d) {
-    const S = this.S; if (S.cup.done || !S.reams.length) return;
+    const S = this.S; if (S.cup.done) return;
+    this.boneStop(it, d, this.cupStopRadius()); this.aimShow(it, d); // the cup stops on bone (it fits the reamed bed)
+    if (!S.reams.length) return;
     const R = S.cup.size / 2000; const tipB = this.toBody(d.tip), axB = this.dirToBody(d.ax); const c = tipB.clone().addScaledVector(axB, R);
     const last = S.reams[S.reams.length - 1]; const off = c.clone().sub(last.c); const lateral = off.clone().sub(last.ax.clone().multiplyScalar(off.dot(last.ax))).length();
     S.cup.hold = { c, ax: axB, lateral, depth: off.dot(last.ax) };

@@ -17,6 +17,7 @@ import { Sound } from './sound.js';
 import { Inspector, BodyView } from './inspect.js';
 import { Passthrough } from './passthrough.js';
 import { StepStart } from './stepstart.js';
+import { Shot } from './shot.js';
 
 const $ = (id) => document.getElementById(id);
 const app = window.app = {};
@@ -90,6 +91,7 @@ async function start() {
   app.sound = new Sound(app);
   app.instruments = new Instruments(app);
   app.passthrough = new Passthrough(app);
+  app.shot = new Shot(app);
   app.ui = new UI(app);
   app.vr = new VRControls(app);
   app.labels = new Labels(app);

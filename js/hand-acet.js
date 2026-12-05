@@ -5,6 +5,7 @@ import { sampleVol } from './assets.js';
 import { cupRange } from './systems.js';
 import { tissueMaterial } from './mats.js';
 import { ACET_SHIFT } from './proc.js';
+import { keepOutOfBone, pinEntry } from './boneclear.js';
 
 const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
@@ -77,8 +78,11 @@ export const HAND_ACET = {
       const mB = new THREE.Matrix4().makeBasis(x, y, z).setPosition(tip);
       this.app.patient.add(it.obj); it.obj.matrixAutoUpdate = true; it.obj.matrix.copy(mB); it.obj.matrix.decompose(it.obj.position, it.obj.quaternion, it.obj.scale);
       it.state = 'placed'; it.parentKind = 'patient'; it.obj.updateMatrixWorld(true);
-      this.seatRetractor(it, tip);
-      if (it.kind === 'hohmann') I.seatHohmann(it, tip);
+      if (it.kind === 'pin') { it.obj.position.addScaledVector(y, -0.015); it.obj.updateMatrixWorld(true); } // the pin is driven 15 mm into bone
+      else keepOutOfBone(this.app, it); // a Hohmann blade rests on bone, not in it
+      const t = it.kind === 'pin' ? pinEntry(this.app, it).p : this.toBody(I.tipWorld(it));
+      this.seatRetractor(it, t);
+      if (it.kind === 'hohmann') I.seatHohmann(it, t);
     }
   },
   // danger map: distance from each pelvic vertex near the acetabulum to the nearest nerve or major vessel

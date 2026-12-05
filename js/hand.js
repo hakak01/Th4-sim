@@ -8,13 +8,13 @@ import { tissueMaterial, boneFaceMaterial, bindFace, G } from './mats.js';
 import { setCutPath } from './deform.js';
 import { NAMES } from './scene.js';
 import { FEM_SHIFT, ACET_SHIFT } from './proc.js';
+import { BOX_HX, BOX_HZ } from './femtrack.js';
 
 const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 const mm = (m) => (m * 1000).toFixed(0);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const _m = new THREE.Matrix4();
-const BOX_HX = 0.008, BOX_HZ = 0.005; // box chisel half-size: 16 mm medial-lateral, 10 mm front-back
 
 export const HAND = {
   // ---------- frames ----------
@@ -701,7 +701,7 @@ export const HAND = {
       const F = ch.frame; const tipF = this.toFemur(d.tip); const back = tipF.clone().sub(ch.entry).dot(F.up);
       if (back - (-ch.depth) > 0.03) { this.withdrawChisel(it); return; }
       this.poseChisel(it);
-    }
+    } else this.trackHand('box', it); // its aim for the first blow is the steady hand (femtrack.js)
     this.chiselGuide(it);
   },
   // the chisel sitting in its track at the current depth (in the hand, or left in the bone)
@@ -714,17 +714,18 @@ export const HAND = {
     o.matrix.decompose(o.position, o.quaternion, o.scale); o.updateMatrixWorld(true);
   },
   chiselStrike(it, speed) {
-    const S = this.S, ch = S.box; const M = this.instFrameFemur(it);
-    const tipF = new THREE.Vector3(0, 0, 0).applyMatrix4(M); const upF = new THREE.Vector3(0, 1, 0).transformDirection(M).normalize();
+    const S = this.S, ch = S.box;
     if (!ch.engaged) {
-      const cut = this.neckPlane(); const above = tipF.clone().sub(cut.p).dot(cut.n);
-      const again = ch.entry && tipF.distanceTo(ch.entry.clone().addScaledVector(ch.frame.up, -ch.depth)) < 0.006 && upF.angleTo(ch.frame.up) < 8 * D2R;
-      if (!again && (!this.S.neck.done || sampleVol(this.vol.femur, tipF.x, tipF.y, tipF.z) > 0.003 || above > 0.008)) { this.app.ui.toast('Put the chisel tip on the cut neck, at the piriformis fossa, before you strike.'); return { pitch: 0.9, miss: true }; }
+      // aim = the steady hand over the last 0.25 s (not the jolt of the blow); the box starts where that line meets the bone
+      const A = this.chiselAim(it); const cut = this.neckPlane();
+      const again = ch.entry && ch.frame && this.distToTrack(A.tip, ch.entry, ch.frame.up.clone().negate(), ch.depth) < 0.006 && A.up.angleTo(ch.frame.up) < 8 * D2R;
+      const h = A.entry ? A.entry.clone().sub(cut.p).dot(cut.n) : 1; // height of the entry above the cut plane
+      if (!again && (!S.neck.done || !A.entry || h > 0.008 || h < -0.012)) { this.app.ui.toast('Put the chisel tip on the cut neck, at the piriformis fossa, before you strike.'); return { pitch: 0.9, miss: true }; }
       if (!again) {
-        const x0 = new THREE.Vector3(1, 0, 0).transformDirection(M).normalize(); const z = new THREE.Vector3().crossVectors(x0, upF).normalize(); const x = new THREE.Vector3().crossVectors(upF, z).normalize();
-        Object.assign(ch, { entry: tipF.clone(), frame: { up: upF.clone(), x, z }, depth: 0, out: false, strikes: 0 }); this.evalChiselEntry();
+        const upF = A.up; const z = new THREE.Vector3().crossVectors(A.x, upF).normalize(); const x = new THREE.Vector3().crossVectors(upF, z).normalize();
+        Object.assign(ch, { entry: A.entry.clone(), frame: { up: upF.clone(), x, z }, depth: 0, out: false, strikes: 0 }); this.evalChiselEntry();
       }
-      ch.engaged = true; ch.out = false;
+      ch.engaged = true; ch.out = false; this.clearHand('box');
     }
     const step = clamp(speed / 2.5, 0.3, 0.55) * 0.008; // 2.4-4.4 mm a blow
     ch.depth = Math.min(0.04, ch.depth + step); ch.strikes = (ch.strikes || 0) + 1; ch.done = ch.depth > 0.015;
@@ -789,8 +790,9 @@ export const HAND = {
   },
   chiselGuide(it) {
     const app = this.app, S = this.S, ch = S.box; if (!S.neck.done) return;
-    const M = this.instFrameFemur(it); const tipF = new THREE.Vector3(0, 0, 0).applyMatrix4(M); const upF = new THREE.Vector3(0, 1, 0).transformDirection(M).normalize();
-    const entry = ch.engaged ? ch.entry : tipF, up = ch.engaged ? ch.frame.up : upF;
+    // not yet in the bone: the line shows where the box would start and go if you struck now (steady hand, bone surface)
+    const A = ch.engaged ? null : this.chiselAim(it); const tipF = A ? A.tip : ch.entry;
+    const entry = ch.engaged ? ch.entry : (A.entry || A.tip), up = ch.engaged ? ch.frame.up : A.up;
     const near = ch.engaged || tipF.distanceTo(this.idealEntry()) < 0.06;
     if (!this.chGuide) {
       const g = new THREE.Group(); g.matrixAutoUpdate = false;
@@ -839,20 +841,7 @@ export const HAND = {
     this.setResult('box', fb);
   },
 
-  // ================= B16 canal finder =================
-  awlFrame(it, d) {
-    const S = this.S, cn = S.canal; if (!S.neck.done) return;
-    const tipF = this.toFemur(d.tip); const axF = this.dirToFemur(d.ax);
-    const below = tipF.clone().sub(this.neckPlane().p).dot(this.neckPlane().n) < 0;
-    const sd = sampleVol(this.vol.femur, tipF.x, tipF.y, tipF.z);
-    if (!cn.entry) { if (below && sd < 0 && !this.removedFem(tipF)) { cn.entry = tipF.clone(); this.evalAwlEntry(axF); } else return; }
-    const depth = cn.entry.clone().sub(tipF).dot(axF);
-    if (depth > (cn.depth || 0)) { cn.depth = depth; cn.tip = tipF.clone(); cn.dir = axF.clone().negate(); this.applyCanalHole(); }
-    const ct = this.cortexAt(tipF);
-    if (depth > 0.02 && sd > -0.0005) { if (!cn.perf) { cn.perf = true; this.warnOnce('perf', 'The canal finder has gone through the cortex: cortical perforation. Withdraw and redirect along the canal.', 'bad'); } }
-    else if (depth > 0.015 && sd > -ct - 0.0005) this.warnOnce('cortex', 'Tip against the inner cortex: redirect along the canal.');
-    if (depth > 0.06 && !cn.done) { cn.done = true; this.note('canal', cn.perf ? 'bad' : 'good', cn.perf ? 'Canal opened, but with a perforation.' : `Canal opened ${mm(depth)} mm along the femoral canal.`); }
-  },
+  // ================= B16 canal finder (awlFrame is in femtrack.js) =================
   cortexAt(q) { return cortexT(q, this.LT.z); },
   evalAwlEntry(axF) {
     const cn = this.S.canal; const E = this.idealEntry(); const off = cn.entry.clone().sub(E); const med = off.dot(this.saddleN());
@@ -1028,7 +1017,7 @@ export const HAND = {
   },
   canalForMe() {
     const S = this.S; const E = (S.box.entry || this.idealEntry()).clone(); const dir = this.canalD.clone().negate();
-    Object.assign(S.canal, { entry: E, tip: E.clone().addScaledVector(dir, 0.08), dir, depth: 0.08, done: true, perf: false }); this.applyCanalHole();
+    this.awlLock = null; Object.assign(S.canal, { entry: E, tip: E.clone().addScaledVector(dir, 0.08), dir, depth: 0.08, done: true, perf: false }); this.applyCanalHole();
     this.setResult('canal', [{ l: 'good', t: 'Canal opened along its axis from a lateral entry.' }]);
   },
   // final stem and head by hand

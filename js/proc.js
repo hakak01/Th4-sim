@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { setCutPath, G, boneFaceMaterial, bindFace, NOISE_GLSL } from './mats.js';
 import { HAND } from './hand.js';
+import { FEMTRACK } from './femtrack.js';
 import { FIX } from './fixes.js';
 import { STEPS } from './steps.js';
 import { openGLSL, ZONE_FN } from './deform.js';
@@ -1247,4 +1248,5 @@ Object.assign(Procedure.prototype, {
   },
 });
 Object.assign(Procedure.prototype, HAND);
+Object.assign(Procedure.prototype, FEMTRACK);
 Object.assign(Procedure.prototype, FIX);

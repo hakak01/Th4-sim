@@ -343,6 +343,8 @@ export class VRControls {
     // touching, pointing, tapping, labels
     for (const s of this.slots) if (s.connected && !used[s.i]) this.touch(s, head, dt);
     if (this.legTagFor !== undefined && !this.hold.some(h => h && h.type === 'leg')) { this.legTag.hide(); this.legTagFor = undefined; }
+    // tags for what each hand holds: in a row above the body, never over the hands
+    if (app.labels) { const [l, r] = this.slots[0].side === 'right' ? [this.slots[1], this.slots[0]] : this.slots; app.labels.hud([l.read, this.legTag, r.read], head); }
     if (this.dirtyMain && this._t - (this._lastRefresh || -1) > 0.35) { this._lastRefresh = this._t; this.refresh(); if (this.wrist.visible) this.drawWrist(); }
   }
   press(P, b, s) { this.msg = ''; b.fn(); s.pulse(0.3, 25); if (P === this.main) this.refresh(); else if (P === this.wrist) this.drawWrist(); else if (P === this.structs) this.drawStructs(); else if (P === this.menu) this.drawMenu(); }
@@ -474,7 +476,7 @@ export class VRControls {
       const pp = app.rig.pose; const speed = Math.max(Math.abs(pp.flex - p0.flex), Math.abs(pp.add - p0.add), Math.abs(pp.rot - p0.rot)) / Math.max(dt, 1e-3);
       const s0 = legGrabs[0].s; const p = app.rig.pose;
       this.legTag.set([`Flex ${p.flex.toFixed(0)}°  Add ${p.add.toFixed(0)}°`, `IR ${p.rot.toFixed(0)}°  Knee ${p.knee.toFixed(0)}°`], end > 0.05 ? C.warn : C.accent);
-      this.legTag.place(s0.pos, this.head().position, 0.09); this.legTagFor = s0.i;
+      this.legTag.mesh.visible = true; this.legTagFor = s0.i; // placed above the body (labels.hud)
       if (end > 0.05) { if (!this._limT || this._t - this._limT > 0.4) { for (const g of legGrabs) g.s.pulse(0.6, 40); this._limT = this._t; } }
       P.legMoved && P.legMoved({ end, speed, dt });
     }
@@ -511,7 +513,7 @@ export class VRControls {
     }
     // live numbers next to the instrument
     if (!it._rt || this._t - it._rt > 0.12) { it._rt = this._t; const r = this.readout(it, tip, ax); const extra = P.toolLines ? P.toolLines(it) : null; if (extra) r.lines.push(...extra); s.read.set(r.lines.slice(0, 6), r.color); }
-    s.read.place(I.gripWorld(it), this.head().position, 0.1);
+    s.read.mesh.visible = true; // placed above the body with the other hand tags (labels.hud)
   }
   langenbeck(s, it, tip) {
     const app = this.app, R = app.retract; const body = app.patient.worldToLocal(tip.clone());

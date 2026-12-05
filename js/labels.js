@@ -222,6 +222,22 @@ export class Labels {
     for (const c of this.pool) if (!used.has(c)) { c.mesh.visible = false; c.title = null; c.placed = false; }
     pos.needsUpdate = true; dp.needsUpdate = true; this.lineGeo.setDrawRange(0, k * 2); this.dotGeo.setDrawRange(0, k);
   }
+  // VR tags for what is in your hands (instrument numbers, leg angles): a row above the wound, over the far side of
+  // the body, so they never sit between your eyes and your hands or the wound. tags: Tag objects (panels.js), left to right.
+  hud(tags, head) {
+    const list = tags.filter(t => t.mesh.visible); if (!list.length) return;
+    const E = this.frame(head); const D = Math.max(0.25, E.dist * 0.8);
+    const TWH = 0.21, GAPH = 0.015, B0 = YMAX + 0.08; // width of each tag (tan), gap between tags, bottom edge above the wound centre
+    let a = -(list.length * TWH + (list.length - 1) * GAPH) / 2;
+    for (const t of list) {
+      const P = t.panel, th = TWH * P.hM / P.wM, m = t.mesh;
+      const p = E.o.clone().addScaledVector(E.f, D).addScaledVector(E.r, (a + TWH / 2) * D).addScaledVector(E.u, (B0 + th / 2) * D);
+      m.position.copy(p);
+      const z = E.o.clone().sub(p).normalize(); const x = new THREE.Vector3().crossVectors(E.u, z).normalize(); const y = new THREE.Vector3().crossVectors(z, x);
+      m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); m.scale.setScalar(TWH * p.distanceTo(E.o) / P.wM);
+      a += TWH + GAPH;
+    }
+  }
   // computer screen only: how far out (tan, from the wound) each column may reach before it goes behind the
   // step list (left) or the step card (right); null = that side is hidden
   screenLimits(E) {

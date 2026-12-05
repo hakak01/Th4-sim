@@ -32,6 +32,7 @@ export function STEPS(P) {
       { label: 'Random head size', onClick: () => { let v; do { v = 40 + Math.round(Math.random() * 36) / 2; } while (Math.abs(v - P.headTrueD()) < 1.5); P.setPracticeHead(v); app.ui.render(); } },
       { label: 'Real head size', hidden: !S.head.practiceD, onClick: () => { P.setPracticeHead(0); app.ui.render(); } }] },
   ];
+  const angleBtn = () => ({ label: P.showAngles() ? 'Hide angles on the instruments (VR)' : 'Show angles on the instruments (VR)', onClick: () => { P.toggleAngles(); app.ui.render(); app.vr && app.vr.drawWrist(); } });
   const recutBtn = () => P.lateRecut && P.lateRecut() ? [{ label: `Re-cut the neck 2 mm lower (now ${mm(S.neck.level)} mm)`, onClick: () => P.recutNeck(S.neck.level - 0.002) }] : [];
   const POST_VIEW = (dist = 0.4) => ({ zone: 'post', mask: LAYER.abductors | LAYER.muscle | LAYER.vessel, dir: [-0.62, 0.78, 0.04], ab: [0.034, 0.026, 0.012], cam: 'post', dist });
   const steps = [];
@@ -318,7 +319,7 @@ export function STEPS(P) {
     id: 'ream', title: 'Ream the acetabulum', eyebrow: 'Acetabulum', view: () => ({ ...ACET_VIEW(), dist: 0.3 }),
     text: () => `Start with a reamer about 4–6 mm smaller than the head and medialise toward the floor of the fossa, then ream up 2 mm at a time in the final cup orientation (target ${S.targets.incl}° inclination, ${S.targets.antev}° anteversion). Stop at bleeding subchondral bone with intact anterior and posterior walls. Template: ${P.plan.cup} mm.`,
     instruments: [`${instName('reamer', 'Acetabular reamers')} (${cupRange()[0]}–${cupRange()[1]} mm)`, branded() ? 'Reamer driver (Stryker System 8)' : 'Power driver'],
-    hand: 'Hold the reamer handle, put the dome in the acetabulum and pull the trigger (hand tracking: it runs while it touches bone). Push toward the floor first, then ream in your cup direction. The panel button asks the nurse for the next size.',
+    hand: 'Hold the reamer handle and trigger in one hand and close the other hand on the shaft to steer it (left hand over the shaft, right hand on the trigger). Put the dome in the acetabulum and pull the trigger (hand tracking: it runs while it touches bone). The bone stops the reamer: running, it cuts in slowly, so keep a steady push toward the floor first, then ream in your cup direction. The angles over the reamer (to the bed and in the sagittal plane) can be hidden from the wrist menu. The panel button asks the nurse for the next size.',
     how: 'Choose the reamer size, depth and orientation, then ream. Each ream removes bone you cannot put back.',
     errors: [['Medial wall breached', 'Stop medialising: the cup can migrate into the pelvis; graft the defect and use screws.'], ['Eccentric (superior or posterior) reaming', 'You thin one wall: re-centre the reamer on the floor and the transverse ligament.'], ['Anterior or posterior wall reamed away', 'Rim support is lost: accept a smaller cup or add screws; avoid more reaming that way.'], ['Jumping sizes', 'Go up 2 mm at a time so you can see where bone is being removed.']],
     controls: () => [
@@ -328,7 +329,7 @@ export function STEPS(P) {
       { type: 'slider', id: 'rsup', label: 'Superior shift', min: -6, max: 10, step: 1, unit: 'mm', get: () => S.ream.sup * 1000, set: (v) => { S.ream.sup = v / 1000; P.placeReamer(); } },
       { type: 'slider', id: 'ri', label: 'Inclination', min: 20, max: 70, step: 1, unit: '°', get: () => S.ream.incl, set: (v) => { S.ream.incl = v; P.placeReamer(); } },
       { type: 'slider', id: 'ra', label: 'Anteversion', min: -10, max: 40, step: 1, unit: '°', get: () => S.ream.antev, set: (v) => { S.ream.antev = v; P.placeReamer(); } },
-      { type: 'buttons', items: [{ label: 'Ream', primary: true, onClick: () => P.doReam() }, { label: 'Undo last', onClick: () => P.undoReam() }] },
+      { type: 'buttons', items: [{ label: 'Ream', primary: true, onClick: () => P.doReam() }, { label: 'Undo last', onClick: () => P.undoReam() }, angleBtn()] },
     ],
     enter: () => { if (!P.restoring) P.animatePose({ flex: 30, add: 0, rot: 30, knee: 60, shift: ACET_SHIFT.clone() }, 0.6); if (!(app.vr && app.vr.active)) P.placeReamer(); },
     onTool: (it, d) => { if (it.id === 'reamer') P.reamFrame(it, d); },
@@ -346,7 +347,7 @@ export function STEPS(P) {
     id: 'cup', title: 'Insert the cup', eyebrow: 'Acetabulum', view: () => ({ ...ACET_VIEW(), dist: 0.32 }),
     text: () => `Impact a press-fit cup 1–2 mm larger than the last reamer. Aim for ${S.targets.incl} ± ${S.targets.tol}° inclination and ${S.targets.antev} ± ${S.targets.tol}° anteversion relative to the pelvis, checking against the transverse ligament and the rim, not only the table. The ±10° range is Lewinnek's "safe zone" (JBJS Am 1978) – a guide, not a guarantee. Screws, if needed, go in the posterior quadrants only (Wasielewski quadrants, JBJS Am 1990).`,
     instruments: [`${instName('introducer', 'Cup introducer')} with alignment guide`, ...(branded() ? [`${SYS().cup.name} shell (${cupRange()[0]}–${cupRange()[1]} mm)`] : []), 'Mallet', 'Screwdriver with screw'],
-    hand: 'Pick up the introducer and seat the cup in the reamed bed; line up the guide bar. Strike the end of the introducer with the mallet in your other hand (controllers: or press B / Y). For a screw, pick up the screwdriver: the quadrants appear in the cup, green safe and red unsafe.',
+    hand: 'Pick up the introducer (a second hand on its shaft steers it) and seat the cup in the reamed bed: bone stops the cup, and you feel it; line up the guide bar. Strike the end of the introducer with the mallet in your other hand (controllers: or press B / Y). For a screw, pick up the screwdriver: the quadrants appear in the cup, green safe and red unsafe.',
     how: 'Set the targets, size and orientation, then impact. Add screws with the buttons.',
     errors: [['Inclination too high', 'Edge loading, wear and less cover: close the cup down, using the alignment guide and the transverse ligament as checks.'], ['Anteversion too low', 'After a posterior approach this invites posterior dislocation: open the cup more anteriorly, parallel to the transverse ligament.'], ['Cup proud (oversized)', 'More than 2 mm over the reamer risks a rim fracture and poor seating.'], ['Anterior screw', 'The external iliac and obturator vessels lie there: use the posterosuperior quadrant.']],
     controls: () => [
@@ -358,7 +359,7 @@ export function STEPS(P) {
       { type: 'buttons', items: [{ label: 'Impact cup', primary: !S.cup.done, hidden: S.cup.done, onClick: () => { P.impactCup(); app.instruments.rebuild('introducer'); } },
         { label: 'Screw: posterior-superior', hidden: !S.cup.done, onClick: () => P.addScrewQuadrant('posterior-superior') }, { label: 'Screw: posterior-inferior', hidden: !S.cup.done, onClick: () => P.addScrewQuadrant('posterior-inferior') },
         { label: 'Screw: anterior-superior', hidden: !S.cup.done, onClick: () => P.addScrewQuadrant('anterior-superior') },
-        { label: app.inspect && app.inspect.open ? 'Put the pelvis back' : 'Take out the pelvis to see the screws', hidden: !S.cup.done, onClick: () => app.inspect.toggle() }] },
+        { label: app.inspect && app.inspect.open ? 'Put the pelvis back' : 'Take out the pelvis to see the screws', hidden: !S.cup.done, onClick: () => app.inspect.toggle() }, angleBtn()] },
     ],
     enter: () => {
       if (!P.restoring) P.animatePose({ flex: 30, add: 0, rot: 30, knee: 60, shift: ACET_SHIFT.clone() }, 0.6);

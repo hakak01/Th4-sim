@@ -6,6 +6,7 @@ import { HAND } from './hand.js';
 import { FEMTRACK } from './femtrack.js';
 import { FIX } from './fixes.js';
 import { HEAD } from './head.js';
+import { ACETAIM } from './acetaim.js';
 import { PLAN } from './proc-plan.js';
 import { VIEW } from './proc-view.js';
 import { INCISE } from './proc-incise.js';
@@ -143,7 +144,7 @@ export class Procedure {
   redo() { this.practiceUndo(this.steps[this.cur].id, { full: true }); }
   tick(dt) {
     const st = this.steps[this.cur]; if (st && st.tick) st.tick(dt); if (this.zoneKind) this.updateZone(); if (this.anim) this.anim(dt); for (const f of [...this.anims]) f(dt);
-    if (this.frag) this.updateFragment(); this.specimenTick(); if (this._bladeT) this.bladeOff(); if (this.teresBand || (this.S.head.teresIntact && this.S.dislocated)) this.updateTeres();
+    if (this.frag) this.updateFragment(); this.specimenTick(); this.aimTick(); if (this._bladeT) this.bladeOff(); if (this.teresBand || (this.S.head.teresIntact && this.S.dislocated)) this.updateTeres();
     const sa = this.S.dislocated && !this.S.trial.reduced && !this.S.fin.reduced ? 1 : 0;
     if (G.uStretchAll.value !== sa) { G.uStretchAll.value = sa; this.app.tissueChanged && this.app.tissueChanged(); }
     // muscles part into a pelvic and a femoral piece over 0.6 s as the hip comes out (and join again on reduction)
@@ -242,4 +243,4 @@ Object.assign(Procedure.prototype, PLAN, VIEW, INCISE, RELEASE, NECK, ACET, FEMU
 Object.assign(Procedure.prototype, HAND);
 Object.assign(Procedure.prototype, FEMTRACK);
 Object.assign(Procedure.prototype, FIX);
-Object.assign(Procedure.prototype, HEAD);
+Object.assign(Procedure.prototype, HEAD, ACETAIM);

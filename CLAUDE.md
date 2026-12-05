@@ -12,7 +12,15 @@ Start: `index.html` → `js/main.js`. Hosted as static files (`netlify.toml`, `_
 - `mats.js` – tissue shaders: skinning to pelvis/femur/tibia, incisions, tendon release, bone cuts; global uniforms `G`.
 - `deform.js` – soft-tissue deformation shared by shaders and picker: incisions, pulls, retraction handles, layer bits.
 - `rig.js` – leg kinematics (hip flex/add/rot, knee, patella), grab solvers for moving the leg by hand.
-- `proc.js` – the case: state, step flow, checks and feedback (`Procedure`).
+- `proc.js` – the case: state, step flow, saving and restoring, final report (`Procedure`). Its methods for each
+  part of the operation live in the files below and are added to `Procedure.prototype` at the end of proc.js:
+  - `proc-plan.js` – templating plan and the canal-fit model (where a broach or stem comes to rest, cut prediction).
+  - `proc-view.js` – camera framing, the clear zone, the open wound, the assistant's retractors.
+  - `proc-incise.js` – incision paths, ideal skin incision, fat walls, skin/fascia/capsule cuts and their checks.
+  - `proc-release.js` – release of the short rotators, QF and obturator externus; tagged tendons over the nerve.
+  - `proc-neck.js` – neck osteotomy: saddle, cut plane, saw, cut faces.
+  - `proc-acet.js` – acetabular exposure, reaming, cup.
+  - `proc-femur.js` – broaching, trial and final reduction, leg length/offset feedback, impingement, stability.
 - `steps.js` – the 22 steps: goal, instruments, VR and computer actions, errors, checks.
 - `hand.js` – what each instrument does when used by hand, with a panel backup for computer use.
 - `femtrack.js` – box chisel and canal finder by hand: aim from the steady hand, entry on the bone surface, held in their track.

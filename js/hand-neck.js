@@ -8,6 +8,7 @@ const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 const R2D = 180 / Math.PI;
 const mm = (m) => (m * 1000).toFixed(0);
 const _m = new THREE.Matrix4();
+const LATE_RECUT = ['head', 'fempos', 'box', 'canal', 'broach', 'calcar', 'trial']; // steps where the neck can be cut again (lower)
 
 export const HAND_NECK = {
   // ================= B8 neck cut by hand =================
@@ -28,8 +29,20 @@ export const HAND_NECK = {
     const tilt = Math.asin(Math.min(1, Math.abs(n.dot(ap)))) * R2D;
     return { level, angle, tilt };
   },
+  // the neck can be cut in its own step, and cut again lower in the later femoral steps once the head is out
+  lateRecut() { const S = this.S, st = this.steps[this.cur]; return !!st && S.neck.done && S.head.removed && LATE_RECUT.includes(st.id) && !S.fin.stem; },
+  sawStepOK() { const S = this.S, st = this.steps[this.cur]; return !!st && ((st.id === 'neck' && (!S.neck.done || S.neck.recut)) || this.lateRecut()); },
+  // the line where the blade plane meets the bone, shown while you hold the saw near the femur
+  showBladeLine(it) {
+    const U = this.mat('femur'), M = this.instFrameFemur(it);
+    const tip = new THREE.Vector3(0, 0.001, 0).applyMatrix4(M); const near = this.femurSD(tip) < 0.035;
+    U.uBladeOn.value = near ? 1 : 0; this._bladeT = performance.now() / 1000;
+    if (near) { U.uBladeP.value.copy(tip); U.uBladeN.value.set(1, 0, 0).transformDirection(M).normalize(); U.uBladeU.value.set(0, -1, 0).transformDirection(M).normalize(); }
+  },
+  bladeOff() { if (this._bladeT && performance.now() / 1000 - this._bladeT > 0.2) { this._bladeT = 0; this.mat('femur').uBladeOn.value = 0; } },
   sawFrame(it, d) {
-    const S = this.S, st = this.steps[this.cur]; if (!st || st.id !== 'neck' || (S.neck.done && !S.neck.recut)) { this.sawPass = null; return; }
+    const S = this.S; if (!this.sawStepOK()) { this.sawPass = null; return; }
+    this.showBladeLine(it);
     const now = performance.now() / 1000;
     // once a cut has started, the kerf holds the blade: it slides forward, back and sideways in the plane of the
     // cut, but small movements of your hand cannot tilt it or move it out of that plane
@@ -60,10 +73,12 @@ export const HAND_NECK = {
         const q = c0.clone().addScaledVector(a, i * 0.0025).addScaledVector(b, j * 0.0025);
         if (sampleVol(this.vol.femur, q.x, q.y, q.z) >= 0) continue;
         const lat = q.clone().sub(this.saddle).dot(this.saddleN());
-        if (type === 'neck') { if (lat > -0.001) neckS.push(q); else if (lat < -0.003) gtS.push(q); }
+        if (type === 'neck') { if (this.medialOfVert(q) > -0.001) neckS.push(q); else if (lat < -0.003) gtS.push(q); }
         else if (q.clone().sub(this.LT).dot(this.shaftD) > S.neck.level - 0.01) neckS.push(q);
       }
       this.sawPass = { type, p: p0, n: n.clone(), u: fwd.clone().sub(n.clone().multiplyScalar(fwd.dot(n))).normalize(), neckS, gtS, cov: new Uint8Array(neckS.length), gcov: 0, last: now, inT: now };
+      // the kerf this pass leaves in the bone (kept, with the earlier ones: at most four are drawn)
+      this.sawPass.kerf = { p: p0.clone(), n: n.clone(), u: this.sawPass.u.clone(), ext: 0 }; S.neck.kerfs = [...(S.neck.kerfs || []), this.sawPass.kerf].slice(-4);
       this.pulseHeld(it, 0.6, 40);
     }
     const ps = this.sawPass; ps.last = now;
@@ -73,7 +88,7 @@ export const HAND_NECK = {
     for (let k = 0; k < ps.neckS.length; k++) if (!ps.cov[k] && inBlade(ps.neckS[k])) { ps.cov[k] = 1; ext = Math.max(ext, ps.neckS[k].clone().sub(ps.p).dot(ps.u)); }
     if (ps.type === 'neck') for (const q of ps.gtS) if (inBlade(q)) ps.gcov++;
     ps.ext = ext;
-    if (ps.type === 'neck') { const U = this.mat('femur'); U.uKerfOn.value = 1; U.uKerfP.value.copy(ps.p); U.uKerfN.value.copy(ps.n); U.uKerfU.value.copy(ps.u); U.uKerfExt.value = ext + 0.001; }
+    if (ps.kerf) { const tipU = teeth[2].clone().sub(ps.p).dot(ps.u); ps.kerf.ext = Math.max(ps.kerf.ext, ext + 0.001, inBone ? tipU : 0); this.setKerfs(); }
     if (ps.gcov > 6) this.warnOnce('notch', 'The saw is cutting into the greater trochanter. Stop at the saddle: notching weakens the trochanter and it can fracture.', 'bad');
     // the sciatic nerve behind the neck
     const tipW = new THREE.Vector3(0, 0, 0).applyMatrix4(it.obj.matrixWorld); const nv = this.app.picker.nearest(tipW, 0.015, ['sciatic'], 'surgery');
@@ -105,27 +120,40 @@ export const HAND_NECK = {
     const ps = this.sawPass; this.sawPass = null; if (!ps) return; const S = this.S;
     const cov = ps.neckS.length ? ps.cov.reduce((a, b) => a + b, 0) / ps.neckS.length : 0;
     if (ps.type === 'vert') {
+      if (S.neck.done) { this.note('neck', 'info', 'A vertical cut after the neck is cut only marks the trochanter: re-cut with an oblique cut.'); return; }
       S.neck.vertHand = { p: ps.p.clone(), n: ps.n.clone() };
       const lat = ps.p.clone().sub(this.saddle).dot(this.saddleN());
       if (lat < -0.003) this.warnOnce('vnotch', `The vertical cut is ${mm(-lat)} mm into the greater trochanter. It notches the trochanter.`, 'bad');
-      else this.note('neck', 'good', 'Vertical cut along the medial wall of the trochanter frees the neck without notching it.');
+      else this.note('neck', 'good', `Vertical limb cut ${lat > 0.004 ? mm(lat) + ' mm medial to the saddle' : 'along the medial wall of the trochanter'}.`);
+      // the oblique limb may already be through as far as this vertical limb: then the two cuts meet and free the head
+      const ob = this._oblPass; if (ob && !S.neck.done) { const c = this.limbCoverage(ob); if (c >= 0.9) { this.note('neck', 'good', 'The oblique and vertical limbs meet: the head and neck are free.'); this.finishNeckCut(); } else this.note('neck', 'info', `The oblique limb is ${Math.round(c * 100)}% through as far as the vertical limb.`); }
+      else if (!S.neck.done) this.note('neck', 'info', 'Now the oblique limb: cut up to meet this vertical cut.');
       return;
     }
-    if (S.neck.done && S.neck.recut) { // a second, lower cut (Fix it here)
+    if (S.neck.done && (S.neck.recut || this.lateRecut())) { // a second, lower cut (Fix it here, or later to shorten)
       const f = this.neckFromPlane(ps.p, ps.n);
-      if (cov < 0.9) { this.note('neck', 'warn', `Re-cut ${Math.round(cov * 100)}% through: finish it in the same plane.`); return; }
-      if (f.level > S.neck.level - 0.001 && !S.neck.anyLevel) { this.warnOnce('recuthigh', 'The new cut must be lower than the first one.'); return; }
+      if (cov < 0.9) { this.note(this.steps[this.cur].id, 'warn', `Re-cut ${Math.round(cov * 100)}% through: finish it in the same plane.`); return; }
+      if (f.level > S.neck.level - 0.001 && !S.neck.anyLevel) { this.warnOnce('recuthigh', `The new cut is not lower than the first one at the calcar (${mm(f.level)} mm above the lesser trochanter, now ${mm(S.neck.level)} mm). Cut lower: bone cannot be put back.`); return; }
       this.recutNeck(f.level, { p: ps.p.clone(), n: ps.n.clone(), angle: Math.round(f.angle) });
       return;
     }
     S.neck.hand = { p: ps.p.clone(), n: ps.n.clone() };
     const f = this.neckFromPlane(ps.p, ps.n); S.neck.level = f.level; S.neck.angle = Math.round(f.angle); S.neck.tilt = f.tilt;
-    S.neck.complete = Math.max(S.neck.sameAs && S.neck.sameAs.n.dot(ps.n) > 0.99 ? S.neck.complete : 0, cov); S.neck.sameAs = { n: ps.n.clone() };
-    if (cov >= 0.9) this.finishNeckCut();
-    else this.note('neck', 'warn', `Neck cut ${Math.round(cov * 100)}% through. Finish the cut in the same plane; an incomplete cut leaves the head attached.`);
+    // the oblique limb: what counts is how far it is through up to the vertical limb (or the saddle if none was cut)
+    const same = this._oblPass && this._oblPass.n.dot(ps.n) > 0.99 && Math.abs(this._oblPass.p.clone().sub(ps.p).dot(ps.n)) < 0.0015;
+    if (same) { const o = this._oblPass; ps.neckS.forEach((q, k) => { if (!ps.cov[k] && o.neckS.some((r, j) => o.cov[j] && r.distanceToSquared(q) < 2e-6)) ps.cov[k] = 1; }); }
+    this._oblPass = { p: ps.p.clone(), n: ps.n.clone(), neckS: ps.neckS, cov: ps.cov };
+    const c2 = this.limbCoverage(this._oblPass);
+    S.neck.complete = c2; S.neck.sameAs = { n: ps.n.clone() };
+    if (c2 >= 0.9) this.finishNeckCut();
+    else this.note('neck', 'warn', `Neck cut ${Math.round(c2 * 100)}% through. Finish the cut in the same plane, or cut a vertical limb down from the saddle to meet it; an incomplete cut leaves the head attached.`);
   },
+  // how far from the vertical limb (or the saddle) a point lies, medially (+)
+  medialOfVert(q) { const v = this.S.neck.vertHand; if (!v) return q.clone().sub(this.saddle).dot(this.saddleN()); const sn = v.n.clone(); if (sn.dot(this.saddleN()) < 0) sn.negate(); return q.clone().sub(v.p).dot(sn); },
+  // share of the oblique limb's samples, medial to the vertical limb, that the saw has gone through
+  limbCoverage(ob) { let n = 0, c = 0; ob.neckS.forEach((q, k) => { if (this.medialOfVert(q) > -0.001) { n++; c += ob.cov[k]; } }); return n ? c / n : 0; },
   finishNeckCut(fromPanel) {
-    const S = this.S; const U = this.mat('femur'); U.uKerfOn.value = 0;
+    const S = this.S; this._oblPass = null;
     if (!fromPanel && S.neck.hand) S.neck.useHand = true;
     S.neck.complete = 1;
     this.cutNeck();
@@ -170,6 +198,7 @@ export const HAND_NECK = {
     for (const f of [this.face, this.face2]) {
       const m2 = boneFaceMaterial(this.texF, this.vol.femur); const src = f.material.userData.U, dst = m2.userData.U;
       dst.uLTz.value = src.uLTz.value; dst.uClipOn.value = src.uClipOn.value; dst.uClipP.value.copy(src.uClipP.value); dst.uClipN.value.copy(src.uClipN.value);
+      dst.uNkN.value = src.uNkN.value; dst.uNkMode.value = src.uNkMode.value; for (let i = 0; i < 4; i++) { dst.uNkP.value[i].copy(src.uNkP.value[i]); dst.uNkNr.value[i].copy(src.uNkNr.value[i]); }
       const c = new THREE.Mesh(f.geometry, m2); c.matrixAutoUpdate = false; c.matrix.copy(f.matrix); faces.add(c); bindFace(c, faces);
     }
     app.anat.group.add(mesh); app.patient.add(faces);

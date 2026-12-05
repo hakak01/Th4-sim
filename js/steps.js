@@ -21,6 +21,8 @@ export function STEPS(P) {
   const toolOn = (it, ids) => ids.includes(it.id);
   const ACET_VIEW = () => { const n = S.acet.exposure || 0; return { zone: 'acet', dir: [-0.74, 0.32, -0.55], ab: [0.03 + 0.004 * n, 0.024 + 0.004 * n, 0.012], cam: 'acet', dist: 0.36 }; };
   const FEM_VIEW = (dist = 0.38) => ({ zone: 'femur', dir: [-0.55, 0.8, 0.2], ab: [0.04, 0.03, 0.03], cam: 'femur', dist });
+  // after the head is out, the neck can be cut again lower (with the saw by hand, or this button) to shorten the leg
+  const recutBtn = () => P.lateRecut && P.lateRecut() ? [{ label: `Re-cut the neck 2 mm lower (now ${mm(S.neck.level)} mm)`, onClick: () => P.recutNeck(S.neck.level - 0.002) }] : [];
   const POST_VIEW = (dist = 0.4) => ({ zone: 'post', mask: LAYER.abductors | LAYER.muscle | LAYER.vessel, dir: [-0.62, 0.78, 0.04], ab: [0.034, 0.026, 0.012], cam: 'post', dist });
   const steps = [];
   // open, close or remove the Charnley from the step card (in VR: grab a blade and move it)
@@ -212,7 +214,7 @@ export function STEPS(P) {
     id: 'neck', title: 'Femoral neck osteotomy', eyebrow: 'Femur', view: FEM_VIEW(0.36),
     text: () => `Mark the cut with the neck guide: ${mm(S.targets.neckLevel)} mm above the lesser trochanter (your target; template ${mm(P.plan.cutLevel)} mm), running up to the saddle where the neck meets the greater trochanter – about ${P.plan.cutAngle}° to the shaft for this femur. Protect the soft tissues with retractors, cut in one plane, then cut down the medial wall of the trochanter without notching it.`,
     instruments: ['Neck cut guide', sawName('Oscillating saw'), 'Hohmann retractors'],
-    hand: 'Hold the neck guide flat on the back of the neck, its edge on your cut line, and pull the trigger (hand tracking: hold it still for a second) to mark the line. Put a Hohmann behind the neck. Take the saw: the trigger runs it (hand tracking: it runs when the blade touches bone). Cut along the line in one plane until the neck is through.',
+    hand: 'Hold the neck guide flat on the back of the neck, its edge on your cut line, and pull the trigger (hand tracking: hold it still for a second) to mark the line. Put a Hohmann behind the neck. Take the saw: the trigger runs it (hand tracking: it runs when the blade touches bone). Cut along the line in one plane until the neck is through. A bright teal line on the bone shows where the blade will cut; each pass leaves a red saw mark. You can cut in two limbs: a vertical cut down from the saddle and an oblique cut (e.g. 45°) up to meet it. Later, once the head is out, you can cut again lower to shorten the leg.',
     how: 'Set the level and angle, check the blade position on the neck, then cut.',
     errors: [['Cut too high', 'Calcar left above the stem shoulder impinges, or a collared stem sits proud and lengthens the leg: recut lower.'], ['Cut too low', 'You lose calcar support: a longer neck or a calcar-replacing stem may be needed.'], ['Saw into the greater trochanter', 'Stop at the saddle; finish the lateral part with the vertical cut.'], ['Cut tilted front-to-back', 'Keep the saw perpendicular to the neck in both planes.'], ['Incomplete cut', 'Do not lever the head off: complete the cut, or the calcar can crack.']],
     controls: () => [
@@ -234,8 +236,8 @@ export function STEPS(P) {
     },
     canNext: () => S.neck.done, blockMsg: 'Cut the femoral neck first.',
     reset: () => {
-      Object.assign(S.neck, { done: false, hand: null, vertHand: null, complete: 0, useHand: false, mark: null }); P._protWarned = false; P.sawPass = null;
-      const U = P.mat('femur'); U.uNeckOn.value = 0; U.uKerfOn.value = 0; P.face.visible = false; P.face2.visible = false;
+      Object.assign(S.neck, { done: false, hand: null, vertHand: null, complete: 0, useHand: false, mark: null, prev: [], kerfs: [] }); P._protWarned = false; P.sawPass = null; P._oblPass = null;
+      const U = P.mat('femur'); U.uNeckOn.value = 0; U.uKerfN.value = 0; U.uNkN.value = 0; P.face.visible = false; P.face2.visible = false; for (const f of P.prevFaces || []) f.visible = false;
       if (P.frag) { app.anat.group.remove(P.frag.mesh); app.patient.remove(P.frag.faces); P.frag = null; }
       Object.assign(S.head, { cut: false, removed: false, measured: 0 }); P.cork = null;
     },
@@ -246,13 +248,14 @@ export function STEPS(P) {
     id: 'head', title: 'Remove the femoral head', eyebrow: 'Femur', view: FEM_VIEW(0.36),
     text: 'Screw the corkscrew into the centre of the cut surface, along the axis of the neck, and twist the head out. Divide the ligamentum teres if it is still attached. A bone skid under the head levers it out without tearing the soft tissues. Measure the head: it predicts the cup size.',
     instruments: ['Corkscrew', 'Bone skids', 'Scalpel', 'Head gauge'],
-    hand: 'Push the corkscrew into the middle of the cut neck, in line with the neck, and twist your wrist to screw it in (controllers: or hold the trigger). Then pull it out: the head comes with it. Touch the removed head with the head gauge.',
+    hand: 'Push the corkscrew into the middle of the cut neck, in line with the neck, and twist your wrist to screw it in (controllers: or hold the trigger). Then pull it out: the head comes with it. Touch the removed head with the head gauge. If the neck is too long, cut it again lower with the saw.',
     how: 'Use the buttons: divide the ligamentum teres if needed, remove the head, measure it.',
     errors: [['Corkscrew off centre', 'It spins in the head or cuts out: start in the centre of the cut surface.'], ['Not deep enough', 'It pulls out of soft bone: screw in at least 2 cm.'], ['Incomplete neck cut', 'The head will not move: finish the cut with the saw instead of levering.'], ['Ligamentum teres intact', 'It tethers the head: divide it with a long knife.']],
     controls: () => [{ type: 'buttons', items: [
       { label: 'Divide ligamentum teres', hidden: !(S.head.teresIntact && !S.head.teresCut), onClick: () => { S.head.teresCut = true; P.updateTeres(); P.note('head', 'good', 'Ligamentum teres divided.'); } },
       { label: 'Remove the head for me', hidden: S.head.removed, primary: true, onClick: () => P.removeHeadForMe() },
-      { label: 'Measure the head', hidden: !!S.head.measured, onClick: () => { S.head.measured = Math.round(P.headR * 2000); P.note('head', 'info', `Head gauge: ${S.head.measured} mm. Start reaming about ${S.head.measured - 4} mm; expect a cup near ${P.plan.cup} mm.`); } }] }],
+      { label: 'Measure the head', hidden: !!S.head.measured, onClick: () => { S.head.measured = Math.round(P.headR * 2000); P.note('head', 'info', `Head gauge: ${S.head.measured} mm. Start reaming about ${S.head.measured - 4} mm; expect a cup near ${P.plan.cup} mm.`); } },
+      ...recutBtn()] }],
     onTool: (it, d) => {
       if (it.id === 'corkscrew') P.corkscrew(it, d);
       if (it.id === 'headgauge') P.gauge(it, d);
@@ -392,7 +395,7 @@ export function STEPS(P) {
     hand: 'Grab the knee and the foot. Flex the hip, adduct it a little and internally rotate until the shin points straight up.',
     how: 'Use the sliders or the "Femur prep" leg button.',
     errors: [['Not enough internal rotation', 'The canal points away from you and broaches go in retroverted.'], ['Hip not flexed enough', 'The greater trochanter blocks access to the canal: you enter in varus.']],
-    controls: () => [...limbCtrls(), { type: 'buttons', items: [{ label: 'Femur prep position', primary: true, onClick: () => P.legPreset('femur') }] }],
+    controls: () => [...limbCtrls(), { type: 'buttons', items: [{ label: 'Femur prep position', primary: true, onClick: () => P.legPreset('femur') }, ...recutBtn()] }],
     enter: () => { app.limbEdit = true; G.uDangerOn.value = 0; },
     tick: () => {
       if (!inFemPos() || P.anim) return;

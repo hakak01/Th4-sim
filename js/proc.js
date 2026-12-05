@@ -49,7 +49,7 @@ export class Procedure {
       incision: null, fascia: null, released: {}, capsule: null, retract: 0, deepRetract: 0,
       marks: {}, fat: null, fatN: null, tags: {}, repairs: {}, closed: {}, small: false,
       targets: { incl: 40, antev: 15, tol: 10, version: 12, vtol: 3, neckLevel: 0.012 },
-      dislocated: false, neck: { level: 0.012, angle: 45, done: false, hand: null, vertHand: null, complete: 0, useHand: false, tilt: 0 },
+      dislocated: false, neck: { level: 0.012, angle: 45, done: false, hand: null, vertHand: null, complete: 0, useHand: false, tilt: 0, prev: [], kerfs: [] },
       head: { cut: false, removed: false, teresIntact: null, teresCut: false, measured: 0 },
       acet: { retr: {}, exposure: 0, bites: [], labrumOut: false, pulvinarOut: false, femurForward: false, tal: false },
       reams: [], ream: { size: 46, incl: 40, antev: 15, depth: 0.0, sup: 0.0 },
@@ -142,7 +142,7 @@ export class Procedure {
   redo() { this.practiceUndo(this.steps[this.cur].id, { full: true }); }
   tick(dt) {
     const st = this.steps[this.cur]; if (st && st.tick) st.tick(dt); if (this.zoneKind) this.updateZone(); if (this.anim) this.anim(dt); for (const f of [...this.anims]) f(dt);
-    if (this.frag) this.updateFragment(); if (this.teresBand || (this.S.head.teresIntact && this.S.dislocated)) this.updateTeres();
+    if (this.frag) this.updateFragment(); if (this._bladeT) this.bladeOff(); if (this.teresBand || (this.S.head.teresIntact && this.S.dislocated)) this.updateTeres();
     const sa = this.S.dislocated && !this.S.trial.reduced && !this.S.fin.reduced ? 1 : 0;
     if (G.uStretchAll.value !== sa) { G.uStretchAll.value = sa; this.app.tissueChanged && this.app.tissueChanged(); }
     // muscles part into a pelvic and a femoral piece over 0.6 s as the hip comes out (and join again on reduction)
@@ -190,6 +190,7 @@ export class Procedure {
       for (const k of ROTATORS) if (S.released && (S.released[k] || (S.relZ && S.relZ[k]))) this.applyRelease(k, false);
       if (S.capsule) this.applyCapsuleCut();
       if (S.dislocated) this.show(['teres'], false);
+      if (S.neck && S.neck.kerfs && S.neck.kerfs.length) this.setKerfs();
       if (S.neck && S.neck.done) { this.applyNeckCut(); this.makeFragment(); }
       if (S.acet.labrumOut || S.aexposed) this.show(['labrum'], false);
       if (S.acet.pulvinarOut) { this.buildPulvinar(); this.show(['pulvinar'], false); }

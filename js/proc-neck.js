@@ -1,6 +1,7 @@
 // Neck osteotomy: the saddle, the cut plane, the saw and the cut faces. Methods of Procedure (proc.js).
 import * as THREE from 'three';
 import { sawMesh } from './implants.js';
+import { boneFaceMaterial, bindFace } from './mats.js';
 
 const D2R = Math.PI / 180;
 const mm = (m) => (m * 1000).toFixed(0);
@@ -30,10 +31,42 @@ export const NECK = {
     const sp = this.saddle.clone(); const sn = e.clone();
     return { p, n, e, sp, sn };
   },
-  removedFem(q) { // is femur-rest point q in the resected head/neck?
+  removedFem(q) { // is femur-rest point q in the resected head/neck? (the last cut, or an earlier, higher one)
     if (!this.S.neck.done) return false; const c = this.neckPlane();
-    return q.clone().sub(c.p).dot(c.n) > 0 && q.clone().sub(c.sp).dot(c.sn) > 0;
+    if (q.clone().sub(c.sp).dot(c.sn) <= 0) return false;
+    return q.clone().sub(c.p).dot(c.n) > 0 || this.prevCuts().some(k => q.clone().sub(k.p).dot(k.n) > 0);
   },
+  // earlier oblique cuts that a lower re-cut did not take away completely (normals point to the removed side)
+  prevCuts() { return (this.S.neck.prev || []).map(k => ({ p: k.p.clone(), n: k.n.clone().multiplyScalar(k.n.dot(this.neckAx) < 0 ? -1 : 1) })); },
+  // a re-cut: keep the cut it replaces unless the new one takes all of it away (a lower, parallel cut)
+  keepPrevCut(newP, newN) {
+    const S = this.S, old = this.neckPlane(); let n = newN.clone(); if (n.dot(this.neckAx) < 0) n.negate();
+    const parallel = n.dot(old.n) > 0.9995 && old.p.clone().sub(newP).dot(n) >= 0;
+    if (parallel) return; S.neck.prev = [...(S.neck.prev || []), { p: old.p.clone(), n: old.n.clone() }].slice(-3);
+  },
+  // saw kerfs on the femur (rest frame): each pass leaves its slot and a mark of bone dust and blood beside it
+  setKerfs() {
+    const U = this.mat('femur'); const K = (this.S.neck.kerfs || []).slice(-4); U.uKerfN.value = K.length;
+    K.forEach((k, i) => { U.uKerfP.value[i].set(k.p.x, k.p.y, k.p.z, k.ext); U.uKerfNr.value[i].set(k.n.x, k.n.y, k.n.z, k.inCut ? 1 : 0); U.uKerfU.value[i].copy(k.u); });
+    const c = this.S.neck.done ? this.neckPlane() : null; U.uNeckOnK.value = c ? 1 : 0; if (c) { U.uNeck2PK.value.copy(c.sp); U.uNeck2NK.value.copy(c.sn); }
+  },
+  // a kerf in the plane of a finished cut is now its cut face; only the part past the vertical cut (a notch in the
+  // trochanter) still shows. A vertical kerf in the vertical cut goes.
+  dropKerfsIn(planes) {
+    const S = this.S; const on = (k, pl) => pl && Math.abs(k.n.dot(pl.n)) > 0.999 && Math.abs(k.p.clone().sub(pl.p).dot(pl.n)) < 0.0012;
+    S.neck.kerfs = (S.neck.kerfs || []).filter(k => !on(k, planes[1])); for (const k of S.neck.kerfs) if (on(k, planes[0])) k.inCut = true;
+    this.setKerfs();
+  },
+  // the cut faces of earlier cuts that still show (a re-cut at another angle can leave part of the first face)
+  prevFace(i) {
+    this.prevFaces = this.prevFaces || [];
+    if (!this.prevFaces[i]) {
+      const m = new THREE.Mesh(this.face.geometry, boneFaceMaterial(this.texF, this.vol.femur)); m.material.userData.U.uLTz.value = this.LT.z;
+      m.visible = false; m.matrixAutoUpdate = false; this.app.femurGroup.add(m); bindFace(m, () => m.parent); this.prevFaces[i] = m;
+    }
+    return this.prevFaces[i];
+  },
+  setNk(U, planes, mode) { U.uNkN.value = Math.min(4, planes.length); U.uNkMode.value = planes.length || mode === 2 ? mode : 0; planes.slice(0, 4).forEach((k, i) => { U.uNkP.value[i].copy(k.p); U.uNkNr.value[i].copy(k.n); }); },
   placeSaw(markOnly) {
     this.clearTool();
     const { p, n } = this.neckPlane();
@@ -70,13 +103,23 @@ export const NECK = {
   applyNeckCut() {
     const c = this.neckPlane(); const { p, n } = c;
     const U = this.mat('femur'); U.uNeckOn.value = 1; U.uNeckP.value.copy(p); U.uNeckN.value.copy(n); U.uNeck2P.value.copy(c.sp); U.uNeck2N.value.copy(c.sn);
+    const prev = this.prevCuts(); this.setNk(U, prev, 0);
     // cut faces: oblique neck cut (medial of the saddle) and vertical cut along the trochanter (above the neck cut)
     const ex = new THREE.Vector3(0, 1, 0).sub(n.clone().multiplyScalar(n.y)).normalize(); const ez = new THREE.Vector3().crossVectors(n, ex);
     this.face.matrix.copy(new THREE.Matrix4().makeBasis(ex, ez, n).setPosition(p)); this.face.visible = true;
     const FU = this.faceMat.userData.U; FU.uClipOn.value = 1; FU.uClipP.value.copy(c.sp); FU.uClipN.value.copy(c.sn);
     const sx = new THREE.Vector3(0, 1, 0).sub(c.sn.clone().multiplyScalar(c.sn.y)).normalize(); const sz2 = new THREE.Vector3().crossVectors(c.sn, sx);
     this.face2.matrix.copy(new THREE.Matrix4().makeBasis(sx, sz2, c.sn).setPosition(c.sp)); this.face2.visible = true;
-    const FU2 = this.face2Mat.userData.U; FU2.uClipOn.value = 1; FU2.uClipP.value.copy(p); FU2.uClipN.value.copy(n);
+    const FU2 = this.face2Mat.userData.U; FU2.uClipOn.value = 0; this.setNk(FU2, [{ p, n }, ...prev], 2); // the vertical face shows where any cut took bone away
+    this.setNk(FU, prev, 1); // the last cut's face, except where an earlier, higher cut already took the bone
+    const ex2 = new THREE.Vector3(0, 1, 0), all = [{ p, n }, ...prev];
+    for (let i = 0; i < 3; i++) {
+      const k = prev[i], m = k || this.prevFaces && this.prevFaces[i] ? this.prevFace(i) : null; if (!m) continue; m.visible = !!k; if (!k) continue;
+      const x = ex2.clone().sub(k.n.clone().multiplyScalar(k.n.y)).normalize(), z = new THREE.Vector3().crossVectors(k.n, x);
+      m.matrix.copy(new THREE.Matrix4().makeBasis(x, z, k.n).setPosition(k.p)); m.matrixWorldNeedsUpdate = true;
+      const MU = m.material.userData.U; MU.uClipOn.value = 1; MU.uClipP.value.copy(c.sp); MU.uClipN.value.copy(c.sn); this.setNk(MU, all.filter(q => q !== k), 1);
+    }
+    this.dropKerfsIn([{ p, n }, { p: c.sp, n: c.sn }]);
     this.S.neck.done = true; this.show(['teres'], false);
     this.app.tissueChanged();
   },

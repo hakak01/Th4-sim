@@ -410,7 +410,7 @@ export class Instruments {
   unseatCharnley() { const it = this.byId.charnley; if (it.seated) { it.seated = null; it.obj.children[0].scale.set(1, 1, 1); } if (it.state !== 'held') this.home(it, false); }
   unseat(it) {
     const R = this.app.retract;
-    if (it.kind === 'charnley') { it.seated = null; it.obj.children[0].scale.set(1, 1, 1); R.setCharnley(false); this.app.ui.toast('Charnley removed: the wound edges fall back.'); return; }
+    if (it.kind === 'charnley') { it.seated = null; it.obj.children[0].scale.set(1, 1, 1); R.setCharnley(false); R.fallBack(['skin', 'fat', 'fascia']); this.app.ui.toast('Charnley removed: the wound edges fall back.'); return; }
     if (it.seated && it.seated.handle) { R.deep = R.deep.filter(h => h !== it.seated.handle); R.apply(); }
     it.seated = null;
   }

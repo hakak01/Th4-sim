@@ -425,6 +425,7 @@ export class VRControls {
     const app = this.app;
     if (h.type === 'inst') {
       if (this.stroke && this.stroke.slot === s.i) this.finishStroke();
+      if (h.it.engaged) { app.retract.fallBack(null, [h.it.engaged.rec]); h.it.engaged = null; } // a hand-held retractor put down: its edge falls back
       app.instruments.drop(h.it); s.read.hide(); if (s.ctrlModel) s.ctrlModel.visible = true;
       this.drawWrist();
     }
@@ -521,7 +522,7 @@ export class VRControls {
       const e = it.engaged; const a = e.a0 + body.clone().sub(e.start).dot(e.b);
       e.rec.amount = Math.max(-0.02, Math.min(0.07, a)); R.apply();
       const loc = R.locate(e.key, body);
-      if (!loc || Math.abs(Math.abs(loc.sd) - R.openAt(e.key, e.rec.s, e.rec.side)) > 0.03) { it.engaged = null; s.pulse(0.3, 30); }
+      if (!loc || Math.abs(Math.abs(loc.sd) - R.openAt(e.key, e.rec.s, e.rec.side)) > 0.03) { it.engaged = null; R.fallBack(null, [e.rec]); s.pulse(0.3, 30); } // slipped off: the edge falls back
       if (R.excess(e.key, e.rec)) this.warn(s, 'Too much pull with the retractor: tissue damage.');
       return;
     }
@@ -530,7 +531,7 @@ export class VRControls {
       const edge = R.openAt(key, loc.s, loc.side) + 0.006;
       if (Math.abs(Math.abs(loc.sd) - edge) < 0.012 && Math.abs(loc.z) < 0.04) {
         const rec = R.pull(key, loc.s, loc.side); it.engaged = { key, rec, b: loc.b.clone().multiplyScalar(loc.side), start: body.clone(), a0: rec.amount };
-        s.pulse(0.5, 30); this.app.ui.toast(`Retractor on the ${key === 'skin' ? 'skin' : key === 'capsule' ? 'capsule' : 'fascia'} edge. Pull to open; let go and it stays.`); return;
+        s.pulse(0.5, 30); this.app.ui.toast(`Retractor on the ${key === 'skin' ? 'skin' : key === 'capsule' ? 'capsule' : 'fascia'} edge. Pull to open; take the retractor away and the edge falls back.`); return;
       }
     }
   }

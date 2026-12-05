@@ -32,6 +32,7 @@ Start: `index.html` → `js/main.js`. Hosted as static files (`netlify.toml`, `_
 - `femtrack.js` – box chisel and canal finder by hand: aim from the steady hand, entry on the bone surface, held in their track.
 - `head.js` – the removed femoral head as an object on the tray, the head gauge (40–58 mm holes), practice head sizes.
 - `acetaim.js` – reamer and cup introducer: bone stop with vibration, slow reaming, second hand on the shaft, angle tag.
+- `aimghost.js` – ghost lines and arcs showing the bed and sagittal angles of the reamer / cup introducer.
 - `shot.js` – screenshot of the 3D view (button, P key, VR wrist menu).
 - `fixes.js` – "Show ideal" ghosts, "How to fix", "Fix it here", salvage options in test mode.
 - `implants.js` – stem, cup, reamer, saw and other meshes; femoral canal fit model.

@@ -4,11 +4,13 @@
 // - a second hand on the shaft steers it: the hand on the handle (and trigger) and the hand on the shaft set its line;
 // - two angles float over the instrument (they can be hidden): to the bed (seen from the foot of the table, the
 //   coronal plane) and in the patient's sagittal plane (seen from above, as the patient lies on the side),
-//   with the cup inclination and anteversion they give.
+//   with the cup inclination and anteversion they give, in large type; ghost lines show the same angles on the
+//   instrument (aimghost.js).
 // Methods of Procedure (proc.js), plus two helpers for VRControls (vr.js).
 import * as THREE from 'three';
 import { sampleVol } from './assets.js';
-import { Tag } from './panels.js';
+import { Tag, F } from './panels.js';
+import { GHOST_COL } from './aimghost.js';
 
 const R2D = 180 / Math.PI;
 const REAM_RATE = 0.002, REAM_RATE_HARD = 0.001; // m/s the running reamer advances into bone
@@ -73,17 +75,37 @@ export const ACETAIM = {
   showAngles() { return this.S.showAngles !== false; },
   aimShow(it, d) {
     if (!this.showAngles() || !this.app.renderer.xr.isPresenting) return;
-    if (!this.aimTag) { this.aimTag = new Tag(0.12, 560, 230); this.app.scene.add(this.aimTag.mesh); }
-    const g = this.aimAngles(this.dirToBody(d.ax)), T = this.S.targets; const ok = Math.abs(g.incl - T.incl) <= T.tol && Math.abs(g.antev - T.antev) <= T.tol;
-    this.aimTag.set([`Bed ${g.bed.toFixed(0)}°  ·  Sagittal ${g.sagView.toFixed(0)}°`, `To the bed (seen from the foot) and in the sagittal plane (seen from above)`, `Cup ${g.incl.toFixed(0)}° / ${g.antev.toFixed(0)}°  (target ${T.incl}° / ${T.antev}°)`], ok ? '#3fe0c8' : '#f2b84b');
-    // over the shaft, a little above it, facing you, the same size whatever the distance
+    if (!this.aimTag) { this.aimTag = new Tag(0.22, 720, 330); this.aimTag.set = (g, T, ok) => drawAimTag(this.aimTag, g, T, ok); this.app.scene.add(this.aimTag.mesh); }
+    const axB = this.dirToBody(d.ax), g = this.aimAngles(axB), T = this.S.targets; const ok = Math.abs(g.incl - T.incl) <= T.tol && Math.abs(g.antev - T.antev) <= T.tol;
+    this.aimTag.set(g, T, ok);
+    // over the shaft, above it, facing you, the same size whatever the distance
     const head = this.app.vr && this.app.vr.head(); if (!head) return;
-    const mid = d.tip.clone().addScaledVector(d.ax, 0.17).add(new THREE.Vector3(0, 0.07, 0)); const m = this.aimTag.mesh;
-    m.position.copy(mid); m.lookAt(head.position); m.scale.setScalar(Math.max(0.6, mid.distanceTo(head.position) / 0.55)); m.visible = true; this._aimT = performance.now();
+    const mid = d.tip.clone().addScaledVector(d.ax, 0.17).add(new THREE.Vector3(0, 0.1, 0)); const m = this.aimTag.mesh;
+    m.position.copy(mid); m.lookAt(head.position); m.scale.setScalar(Math.max(0.8, mid.distanceTo(head.position) / 0.5)); m.visible = true; this._aimT = performance.now();
+    // ghost lines from the centre of the dome / cup (aimghost.js)
+    const R = (it.id === 'introducer' ? this.S.cup.size : this.S.ream.size) / 2000;
+    this.ghostShow(this.toBody(d.tip).addScaledVector(axB, R), axB, head.position);
   },
-  aimTick() { if (this.aimTag && this.aimTag.mesh.visible && performance.now() - (this._aimT || 0) > 120) this.aimTag.hide(); },
-  toggleAngles() { this.S.showAngles = !this.showAngles(); if (!this.S.showAngles && this.aimTag) this.aimTag.hide(); this.app.ui.toast(this.S.showAngles ? 'Angles shown over the reamer and cup introducer.' : 'Angles hidden.'); },
+  aimTick() { if (this.aimTag && this.aimTag.mesh.visible && performance.now() - (this._aimT || 0) > 120) this.aimTag.hide(); this.ghostTick(); },
+  toggleAngles() { this.S.showAngles = !this.showAngles(); if (!this.S.showAngles) { if (this.aimTag) this.aimTag.hide(); this.ghostHide(); } this.app.ui.toast(this.S.showAngles ? 'Angles and angle lines shown on the reamer and cup introducer.' : 'Angles hidden.'); },
 };
+
+// The big angle panel: the two angles in large type, in the colours of their ghost lines, then the cup angles.
+function drawAimTag(tag, g, T, ok) {
+  const k = [g.bed, g.sagView, g.incl, g.antev].map(v => v.toFixed(0)).join() + T.incl + T.antev + ok; if (k === tag.key) return; tag.key = k;
+  const P = tag.panel, c = P.g; c.clearRect(0, 0, P.W, P.H);
+  c.fillStyle = 'rgba(10,18,22,0.9)'; P.round(0, 0, P.W, P.H, 24); c.fill();
+  const st = ok ? '#3fe0c8' : '#f2b84b'; c.fillStyle = st; c.fillRect(0, 22, 12, P.H - 44);
+  const big = (label, val, x, col) => {
+    c.font = `600 34px ${F.body}`; c.fillStyle = col; c.fillText(label, x, 58);
+    c.font = `700 118px ${F.display}`; c.fillText(val + '°', x, 170);
+  };
+  big('Bed', g.bed.toFixed(0), 36, GHOST_COL.bed); big('Sagittal', g.sagView.toFixed(0), 380, GHOST_COL.sag);
+  c.font = `700 50px ${F.display}`; c.fillStyle = st; const cup = `Cup ${g.incl.toFixed(0)}° / ${g.antev.toFixed(0)}°`; c.fillText(cup, 36, 240);
+  const w = c.measureText(cup).width; c.font = `500 40px ${F.display}`; c.fillStyle = GHOST_COL.target; c.fillText(`  target ${T.incl}° / ${T.antev}°`, 36 + w, 240);
+  c.font = `500 27px ${F.body}`; c.fillStyle = '#c8d4d7'; c.fillText('Bed: seen from the foot · Sagittal: seen from above', 36, 300);
+  P.tex.needsUpdate = true;
+}
 
 // ---------- VR: a second hand on the shaft ----------
 // The other hand closes on the shaft of the reamer or introducer held in one hand: it steers the line.

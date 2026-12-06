@@ -353,7 +353,7 @@ export function STEPS(P) {
     controls: () => [
       { type: 'slider', id: 'tI', label: 'Target inclination', min: 30, max: 50, step: 1, unit: '°', get: () => S.targets.incl, set: (v) => { S.targets.incl = v; } },
       { type: 'slider', id: 'tA', label: 'Target anteversion', min: 5, max: 30, step: 1, unit: '°', get: () => S.targets.antev, set: (v) => { S.targets.antev = v; } },
-      { type: 'slider', id: 'cs', label: 'Cup size', min: cupRange()[0], max: cupRange()[1], step: 2, unit: 'mm', get: () => S.cup.size, set: (v) => { if (S.cup.done) return; S.cup.size = v; P.placeCup(); app.instruments.rebuild('introducer'); } },
+      { type: 'slider', id: 'cs', label: 'Cup size', min: cupRange()[0], max: cupRange()[1], step: 2, unit: 'mm', get: () => S.cup.size, set: (v) => { if (S.cup.done) { P.resizeImpactedCup(v); return; } S.cup.size = v; P.placeCup(); app.instruments.rebuild('introducer'); } },
       { type: 'slider', id: 'ci', label: 'Inclination', min: 20, max: 70, step: 1, unit: '°', get: () => S.cup.incl, set: (v) => { if (S.cup.done) return; S.cup.incl = v; P.placeCup(); } },
       { type: 'slider', id: 'ca', label: 'Anteversion', min: -10, max: 40, step: 1, unit: '°', get: () => S.cup.antev, set: (v) => { if (S.cup.done) return; S.cup.antev = v; P.placeCup(); } },
       { type: 'buttons', items: [{ label: 'Impact cup', primary: !S.cup.done, hidden: S.cup.done, onClick: () => P.impactCupButton() },
@@ -367,6 +367,7 @@ export function STEPS(P) {
       P.placeCup(); if (S.cup.done) P.showQuadrants(true);
     },
     exit: () => P.showQuadrants(false),
+    tick: () => { if (P.cupObj && !S.cup.done) P.cupObj.visible = !P.cupOnIntroducer(); }, // one cup only: in the bed or on the introducer
     onTool: (it, d) => { if (it.id === 'introducer') P.cupFrame(it, d); if (it.id === 'screwdriver') P.screwFrame(it, d); },
     onStrike: (it, speed) => { if (it.id === 'introducer') return P.cupStrike(speed); app.ui.toast('Strike the end of the cup introducer.'); return { miss: true }; },
     toolLines: (it) => {

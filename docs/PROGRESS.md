@@ -141,6 +141,13 @@
   mm proud before impaction: 54 mm cup in a 52 mm bed rests about 7–8 mm proud).
   Tested headless: pushed 25 mm past the bed, slowly or fast: 0 mm into bone when centred or tilted 20°; panel cup
   0 mm; after one blow it goes 3 mm deeper; reamer stop and "Practise one step" through to the box chisel unchanged.
+- 2026-12-06 Cup size (user feedback: changing the cup size showed two cups side by side). Cause: on a computer the
+  panel cup in the reamed bed and the cup on the introducer were two objects; with the introducer off the tray (in the
+  hand or put down in the wound) both showed. Now only one cup shows: before impaction the bed cup is hidden while the
+  introducer is off the tray (`cupOnIntroducer` in proc-acet.js, checked in `placeCup` and the cup step's `tick`),
+  and the size slider resizes the cup on the introducer. After impaction the size slider (did nothing before) changes
+  the impacted cup in the same bed and angles and gives new feedback (`resizeImpactedCup`); screws stay.
+  Tested headless: introducer put down in the wound, size changed (one cup), impacted, size changed again.
 
 ## Known limits
 - Knee bends about one fixed axis: around 120° flexion there is a small gap between tibia and condyles.

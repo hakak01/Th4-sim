@@ -107,8 +107,20 @@ export const ACET = {
     const g = cupMesh(S.cup.size, this.S.trial.headD, { noLiner: !S.liner.done }); g.position.copy(c); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), ax);
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.32, 12), new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: 0.8, roughness: 0.35 }));
     shaft.position.y = 0.16; if (!S.cup.done) g.add(shaft);
-    if (!S.cup.done && this.app.vr && this.app.vr.active) g.visible = false; // in VR the cup is on the introducer in your hand
+    if (this.cupOnIntroducer()) g.visible = false; // the cup is on the introducer (in VR, or picked up / put in the wound)
     this.props.add(g); this.cupObj = g; this.cupC = c; this.cupAx = ax;
+  },
+  // before impaction the cup is shown on the introducer, not in the bed, when the introducer is off the tray (or in VR)
+  cupOnIntroducer() {
+    if (this.S.cup.done) return false; if (this.app.vr && this.app.vr.active) return true;
+    const it = this.app.instruments && this.app.instruments.byId.introducer; return !!(it && it.state !== 'tray');
+  },
+  // change the size of a cup already impacted: the new shell goes into the same bed at the same angles
+  resizeImpactedCup(size) {
+    const S = this.S; if (!S.cup.done || size === S.cup.size) return;
+    S.cup.size = size; this.impactCup(); if (this.screwObj) this.drawScrews(); this.showQuadrants(true);
+    const I = this.app.instruments; I.rebuild('introducer'); I.rebuild('liner');
+    this.note('cup', 'info', `Cup changed to ${size} mm in the same bed.`);
   },
   impactCup() {
     const S = this.S; const last = S.reams[S.reams.length - 1];

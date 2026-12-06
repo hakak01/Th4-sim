@@ -103,6 +103,7 @@ export const ACET = {
     const ax = this.cupAxis(S.cup.incl, S.cup.antev);
     const extra = Math.max(0, (S.cup.size - last.size) / 2000 - 0.001); // proud if oversized
     const c = last.c.clone().addScaledVector(ax, extra);
+    if (!S.cup.done) c.addScaledVector(ax, this.cupRest(c, ax)); // before impaction it rests where it touches bone
     const g = cupMesh(S.cup.size, this.S.trial.headD, { noLiner: !S.liner.done }); g.position.copy(c); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), ax);
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.32, 12), new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: 0.8, roughness: 0.35 }));
     shaft.position.y = 0.16; if (!S.cup.done) g.add(shaft);

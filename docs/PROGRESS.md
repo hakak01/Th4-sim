@@ -129,6 +129,18 @@
   does). With the introducer on the tray the sliders still set the angles. The cup centre still settles in the reamed
   bed (up to 5 mm from where it was held). `introducerCup` and `impactCupButton` in hand-acet.js.
   Tested headless: held, put down in the wound, and 8 mm off centre.
+- 2026-12-06 Cup stops on bone (user feedback: the cup still went into the acetabular bone). Causes: (1) the stop
+  treated the cup as the last reamer + 0.5 mm, so a cup 2 mm bigger sank into the bed before impaction; (2) on a
+  computer the cup set with the panel was shown fully seated at the reamed centre before impaction (rim in bone);
+  (3) only the cup's present position was checked, so a quick push could carry it past thin bone; (4) few check
+  points on the dome. Now (js/acetaim.js): the cup stops where its full size first touches bone, coming in from
+  where it was the frame before; each mallet blow lets a press-fit cup go deeper (stop radius shrinks with
+  `S.cup.seat`) until it is seated; more check points, out to the rim (`CUP_RINGS`); the panel cup rests where it
+  touches bone until impacted (`cupRest`, used in `placeCup`); the VR fine-adjust buttons stop it too
+  (`afterNudge`). "Cup sits in the reamed bed" feedback now accepts up to 10 mm proud (an oversized cup rests a few
+  mm proud before impaction: 54 mm cup in a 52 mm bed rests about 7–8 mm proud).
+  Tested headless: pushed 25 mm past the bed, slowly or fast: 0 mm into bone when centred or tilted 20°; panel cup
+  0 mm; after one blow it goes 3 mm deeper; reamer stop and "Practise one step" through to the box chisel unchanged.
 
 ## Known limits
 - Knee bends about one fixed axis: around 120° flexion there is a small gap between tibia and condyles.
@@ -158,6 +170,9 @@
 - The removed head can show a tiny sliver of cut face at its edge (cut faces are limited to spheres round the piece).
 - In the headless test browser, a page screenshot hangs once any instrument is picked up (also before these
   changes); use app.shot (reads the WebGL picture) for test pictures.
+
+- Cup held 5–10 mm off the reamed centre can still let a thin ridge of bone (left between earlier reamer passes)
+  up to about 1 mm into the cup: the ridges are narrower than the spacing of the check points.
 
 ## Still estimated ("approx." in the menu)
 - Stem width and thickness for every brand (shared canal-fit model).

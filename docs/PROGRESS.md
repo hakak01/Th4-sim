@@ -148,6 +148,12 @@
   and the size slider resizes the cup on the introducer. After impaction the size slider (did nothing before) changes
   the impacted cup in the same bed and angles and gives new feedback (`resizeImpactedCup`); screws stay.
   Tested headless: introducer put down in the wound, size changed (one cup), impacted, size changed again.
+- 2026-12-06 Reaming step in VR (user feedback: a reamer was already in the acetabulum and could not be held or
+  started). Cause: that was the computer panel reamer (a picture only, `placeReamer`). It was skipped when the step
+  started in VR, but stayed if the step started before entering VR (e.g. "Practise one step", a saved case). Now it is
+  hidden in VR and while the reamer you can hold is off the tray (`reamerInHand` in proc-acet.js, checked in
+  `placeReamer` and the ream step's `tick`); the reamer to hold is on the tray. "Next reamer" now also resizes the
+  panel reamer (it kept the old size before). Tested headless with simulated VR (`app.vr.sim`), pick up / put back.
 
 ## Known limits
 - Knee bends about one fixed axis: around 120° flexion there is a small gap between tibia and condyles.

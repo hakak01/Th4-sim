@@ -29,7 +29,13 @@ export const ACET = {
     if (this.reamerObj) this.props.remove(this.reamerObj);
     const r = this.S.ream; const c = this.reamCentre(); const ax = this.cupAxis(r.incl, r.antev);
     const m = reamerMesh(r.size); m.position.copy(c); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), ax);
-    this.props.add(m); this.reamerObj = m;
+    m.visible = !this.reamerInHand(); this.props.add(m); this.reamerObj = m;
+  },
+  // the panel reamer (computer) is only a picture: hide it in VR and while the reamer you can hold is off the tray,
+  // so there is one reamer only and it is the one you can grab
+  reamerInHand() {
+    if (this.app.vr && this.app.vr.active) return true;
+    const it = this.app.instruments && this.app.instruments.byId.reamer; return !!(it && it.state !== 'tray');
   },
   updateSpheres() {
     const U = this.mat('hip'); const S = this.S;

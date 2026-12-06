@@ -332,6 +332,7 @@ export function STEPS(P) {
       { type: 'buttons', items: [{ label: 'Ream', primary: true, onClick: () => P.doReam() }, { label: 'Undo last', onClick: () => P.undoReam() }, angleBtn()] },
     ],
     enter: () => { if (!P.restoring) P.animatePose({ flex: 30, add: 0, rot: 30, knee: 60, shift: ACET_SHIFT.clone() }, 0.6); if (!(app.vr && app.vr.active)) P.placeReamer(); },
+    tick: () => { if (P.reamerObj) P.reamerObj.visible = !P.reamerInHand(); }, // one reamer only: the panel one or the one you hold
     onTool: (it, d) => { if (it.id === 'reamer') P.reamFrame(it, d); },
     toolLines: (it) => {
       if (it.id !== 'reamer') return null; const out = [`Size ${S.ream.size} mm`];

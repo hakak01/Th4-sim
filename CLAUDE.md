@@ -26,7 +26,9 @@ Start: `index.html` → `js/main.js`. Hosted as static files (`netlify.toml`, `_
   the calls from held instruments, the leg (dislocation, reduction, stability). The actions for each part of the
   operation are in these files and are added to `HAND` at the end of hand.js:
   - `hand-soft.js` – skin marker landmarks, fat layer, stay sutures, repair and closure.
-  - `hand-neck.js` – neck cut with the saw held in its kerf, neck cut guide, head removal.
+  - `hand-neck.js` – neck cut with the saw held in its kerf (kerf as wide as the blade's sweep, far-cortex break-through),
+    two-limb cut, neck cut guide, the cut head.
+  - `corkscrew.js` – head removal with the corkscrew: threads in as you turn it, held in its line, pull to extract.
   - `hand-acet.js` – acetabular retractors, labrum and pulvinar, reaming, cup and screws, liner.
   - `hand-femur.js` – box chisel, canal finder, broaching, calcar, final stem and head.
 - `femtrack.js` – box chisel and canal finder by hand: aim from the steady hand, entry on the bone surface, held in their track.

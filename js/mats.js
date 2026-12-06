@@ -74,27 +74,44 @@ uniform float uCavOn; uniform mat4 uCavM; uniform vec4 uCavA; uniform vec4 uCavB
 uniform vec4 uSph[12]; uniform vec3 uSphA[12]; uniform int uSphN;
 uniform float uBoxOn; uniform mat4 uBoxM; uniform vec3 uBoxH;
 uniform float uCylOn; uniform vec3 uCylA; uniform vec3 uCylB; uniform float uCylR;
-uniform int uKerfN; uniform vec4 uKerfP[4]; uniform vec4 uKerfNr[4]; uniform vec3 uKerfU[4]; // saw kerfs (P.w = how far the cut has gone along U; Nr.w = 1: part of a finished cut, kept only lateral to the vertical cut)
+uniform int uKerfN; uniform vec4 uKerfP[4]; uniform vec4 uKerfNr[4]; uniform vec3 uKerfU[4]; // saw kerfs (Nr.w = 1: part of a finished cut, kept only lateral to the vertical cut)
+uniform sampler2D uKerfT; // row i = kerf i; column = 1 mm across the kerf (W = N x U, -64..64 mm): r = how far forward along U the blade reached there, g = how far back (r < g: the blade never cut there)
 uniform float uNeckOnK; uniform vec3 uNeck2PK; uniform vec3 uNeck2NK;
 uniform float uBladeOn; uniform vec3 uBladeP; uniform vec3 uBladeN; uniform vec3 uBladeU; // where the saw blade in your hand meets the bone
 uniform int uNkN; uniform vec3 uNkP[4]; uniform vec3 uNkNr[4]; uniform float uNkMode; // neck cut faces: the other cuts (1: hide where they removed bone, 2: show only there)
 bool boxCut(vec3 p){ if(uBoxOn<0.5) return false; vec3 q=(uBoxM*vec4(p,1.)).xyz; return abs(q.x)<uBoxH.x && abs(q.z)<uBoxH.z && q.y<0.004 && q.y>-uBoxH.y; }
 bool cylCut(vec3 p){ if(uCylOn<0.5) return false; vec3 ab=uCylB-uCylA; float t=clamp(dot(p-uCylA,ab)/max(dot(ab,ab),1e-9),0.,1.); return length(p-(uCylA+ab*t))<uCylR; }
 bool kerfSkip(int i, vec3 p){ return uKerfNr[i].w>0.5 && uNeckOnK>0.5 && dot(p-uNeck2PK,uNeck2NK)>-0.0005; }
-bool kerfCut(vec3 p){ for(int i=0;i<4;i++){ if(i>=uKerfN) break; if(kerfSkip(i,p)) continue; vec3 d=p-uKerfP[i].xyz; if(abs(dot(d,uKerfNr[i].xyz))<0.0009 && dot(d,uKerfU[i])<uKerfP[i].w) return true; } return false; }
+vec2 kerfAt(int i, float w){ int b=int(floor(w*1000.+64.)); if(b<0 || b>127) return vec2(-1.,1.); return texelFetch(uKerfT, ivec2(b,i), 0).rg; }
+// the slot is cut only where the blade has been: across the kerf (W) and along it (U), as wide as the blade's sweep
+bool kerfCut(vec3 p){ for(int i=0;i<4;i++){ if(i>=uKerfN) break; if(kerfSkip(i,p)) continue; vec3 d=p-uKerfP[i].xyz; if(abs(dot(d,uKerfNr[i].xyz))<0.0009){ vec3 W=cross(uKerfNr[i].xyz,uKerfU[i]); vec2 r=kerfAt(i,dot(d,W)); float u=dot(d,uKerfU[i]); if(u<r.x && u>r.y) return true; } } return false; }
 // saw mark: bone dust and blood along the edges of a kerf (1 at the kerf, 0 from 3 mm away)
-float kerfMark(vec3 p){ float m=0.; for(int i=0;i<4;i++){ if(i>=uKerfN) break; if(kerfSkip(i,p)) continue; vec3 d=p-uKerfP[i].xyz; if(dot(d,uKerfU[i])<uKerfP[i].w+0.0015) m=max(m,1.-smoothstep(0.0009,0.003,abs(dot(d,uKerfNr[i].xyz)))); } return m; }
+float kerfMark(vec3 p){ float m=0.; for(int i=0;i<4;i++){ if(i>=uKerfN) break; if(kerfSkip(i,p)) continue; vec3 d=p-uKerfP[i].xyz; float a=abs(dot(d,uKerfNr[i].xyz)); if(a>0.003) continue;
+  vec3 W=cross(uKerfNr[i].xyz,uKerfU[i]); float w=dot(d,W), u=dot(d,uKerfU[i]); vec2 r=kerfAt(i,w), r1=kerfAt(i,w-0.0015), r2=kerfAt(i,w+0.0015); float f=max(r.x,max(r1.x,r2.x)), b=min(r.y,min(r1.y,r2.y));
+  if(u<f+0.0015 && u>b-0.0015) m=max(m,1.-smoothstep(0.0009,0.003,a)); } return m; }
 // the line where the blade in your hand meets the bone, ahead of the teeth
-float bladeLine(vec3 p){ if(uBladeOn<0.5) return 0.; vec3 d=p-uBladeP; float u=dot(d,uBladeU); if(u<-0.004 || u>0.095) return 0.; vec3 w=cross(uBladeN,uBladeU); if(abs(dot(d,w))>0.03) return 0.; return 1.-smoothstep(0.00035,0.0008,abs(dot(d,uBladeN))); }
+float bladeLine(vec3 p){ if(uBladeOn<0.5) return 0.; vec3 d=p-uBladeP; float u=dot(d,uBladeU); if(u<-0.004 || u>0.095) return 0.; vec3 w=cross(uBladeN,uBladeU); if(abs(dot(d,w))>0.012) return 0.; return 1.-smoothstep(0.00035,0.0008,abs(dot(d,uBladeN))); }
 bool nkAbove(vec3 p){ for(int i=0;i<4;i++){ if(i>=uNkN) break; if(dot(p-uNkP[i],uNkNr[i])>0.) return true; } return false; }
 `;
+// where each saw kerf has been cut (see uKerfT); one texture for every bone material, only the femur uses it
+export const KERF_W = 128; // 1 mm columns across the kerf, from -64 to +64 mm
+export const KERF_T = (() => {
+  const d = new Float32Array(KERF_W * 4 * 2); for (let i = 0; i < d.length; i += 2) { d[i] = -1; d[i + 1] = 1; }
+  const t = new THREE.DataTexture(d, KERF_W, 4, THREE.RGFormat, THREE.FloatType); t.needsUpdate = true; return t;
+})();
+// row i of the kerf texture from a kerf's profile (pairs of forward/back reach per column), or not cut at all
+export function setKerfRow(i, prof) {
+  const d = KERF_T.image.data, o = i * KERF_W * 2;
+  for (let k = 0; k < KERF_W * 2; k += 2) { d[o + k] = prof ? prof[k] : -1; d[o + k + 1] = prof ? prof[k + 1] : 1; }
+  KERF_T.needsUpdate = true;
+}
 export function csgUniforms() {
   const S = []; const A = []; for (let i = 0; i < 12; i++) { S.push(new THREE.Vector4()); A.push(new THREE.Vector3()); }
   return {
     uSph: { value: S }, uSphA: { value: A }, uSphN: { value: 0 },
     uBoxOn: { value: 0 }, uBoxM: { value: new THREE.Matrix4() }, uBoxH: { value: new THREE.Vector3(0.006, 0.02, 0.006) },
     uCylOn: { value: 0 }, uCylA: { value: new THREE.Vector3() }, uCylB: { value: new THREE.Vector3() }, uCylR: { value: 0.0045 },
-    uKerfN: { value: 0 }, uKerfP: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uKerfNr: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(1, 0, 0, 0)) }, uNeckOnK: { value: 0 }, uNeck2PK: { value: new THREE.Vector3() }, uNeck2NK: { value: new THREE.Vector3(1, 0, 0) }, uKerfU: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(0, 1, 0)) },
+    uKerfN: { value: 0 }, uKerfT: { value: KERF_T }, uKerfP: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uKerfNr: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(1, 0, 0, 0)) }, uNeckOnK: { value: 0 }, uNeck2PK: { value: new THREE.Vector3() }, uNeck2NK: { value: new THREE.Vector3(1, 0, 0) }, uKerfU: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(0, 1, 0)) },
     uBladeOn: { value: 0 }, uBladeP: { value: new THREE.Vector3() }, uBladeN: { value: new THREE.Vector3(1, 0, 0) }, uBladeU: { value: new THREE.Vector3(0, 1, 0) },
     uNkN: { value: 0 }, uNkP: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uNkNr: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(0, 0, 1)) }, uNkMode: { value: 0 },
   };

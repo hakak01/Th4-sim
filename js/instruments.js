@@ -430,12 +430,14 @@ export class Instruments {
   nudge(kind, amount) {
     const it = this.selected; if (!it || it.held) return false;
     const o = it.obj; const mm = 0.001 * amount, deg = THREE.MathUtils.degToRad(amount);
+    o.updateMatrixWorld(true); const tip0 = this.tipWorld(it);
     const L = (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(o.quaternion);
     if (kind === 'x') o.position.addScaledVector(L(1, 0, 0), mm);
     if (kind === 'z') o.position.addScaledVector(L(0, 0, 1), mm);
     if (kind === 'axis') o.position.addScaledVector(L(0, -1, 0), mm); // advance toward the tip
     if (kind === 'tilt') o.rotateOnAxis(new THREE.Vector3(1, 0, 0), deg);
     if (kind === 'turn') o.rotateOnAxis(new THREE.Vector3(0, 1, 0), deg);
+    const P = this.app.proc; if (P.afterNudge) { o.updateMatrixWorld(true); P.afterNudge(it, tip0); } // e.g. the cup stops on bone
     return true;
   }
 

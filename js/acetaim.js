@@ -15,15 +15,17 @@ import { GHOST_COL } from './aimghost.js';
 const R2D = 180 / Math.PI;
 const REAM_RATE = 0.002, REAM_RATE_HARD = 0.001; // m/s the running reamer advances into bone
 const RINGS = [[0, 1], [25, 8], [50, 10], [72, 12], [86, 14]]; // polar angle on the dome (°), points on that ring
+// the cup: more points, out to its rim, so no edge of bone slips in between them
+const CUP_RINGS = [[0, 1], [10, 6], [20, 10], [30, 12], [40, 14], [50, 16], [60, 20], [68, 22], [76, 24], [83, 28], [90, 32]];
 export const TWO_HAND = ['reamer', 'introducer'];
 
 export const ACETAIM = {
   // ---------- bone stop ----------
   // Is any point of a dome of radius R (apex at tipB, axis axB from apex to handle) in solid, unreamed pelvis?
-  domeHits(tipB, axB, R, s) {
+  domeHits(tipB, axB, R, s, rings = RINGS) {
     const a = new THREE.Vector3().crossVectors(axB, Math.abs(axB.x) < 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0)).normalize(), b = new THREE.Vector3().crossVectors(axB, a);
     const c = tipB.clone().addScaledVector(axB, R + s); const p = new THREE.Vector3(); const V = this.vol.hip;
-    for (const [th, n] of RINGS) {
+    for (const [th, n] of rings) {
       const ct = Math.cos(th / R2D), st = Math.sin(th / R2D);
       for (let k = 0; k < n; k++) {
         const f = k / n * Math.PI * 2; p.copy(c).addScaledVector(axB, -R * ct).addScaledVector(a, R * st * Math.cos(f)).addScaledVector(b, R * st * Math.sin(f));
@@ -33,19 +35,33 @@ export const ACETAIM = {
     return false;
   },
   // How far back along its axis the dome must go to clear the bone (0 when it is clear).
-  domeClear(tipB, axB, R) {
-    if (!this.domeHits(tipB, axB, R, 0)) return 0;
-    let lo = 0, hi = 0.002; while (this.domeHits(tipB, axB, R, hi) && hi < 0.05) { lo = hi; hi += 0.003; }
-    for (let i = 0; i < 6; i++) { const m = (lo + hi) / 2; if (this.domeHits(tipB, axB, R, m)) lo = m; else hi = m; }
+  // `from`: how far back it was a moment ago, clear of bone. Then the dome is moved in from there and stops at the
+  // first bone it meets, so a quick push cannot carry it through a thin wall or floor to free space beyond.
+  domeClear(tipB, axB, R, rings, from = 0) {
+    if (from > 0 && !this.domeHits(tipB, axB, R, from, rings)) {
+      let hi = from;
+      for (let s = from - 0.001; ; s -= 0.001) {
+        const m = Math.max(0, s);
+        if (this.domeHits(tipB, axB, R, m, rings)) { let lo = m; for (let i = 0; i < 6; i++) { const x = (lo + hi) / 2; if (this.domeHits(tipB, axB, R, x, rings)) lo = x; else hi = x; } return hi; }
+        if (m === 0) return 0; hi = m;
+      }
+    }
+    if (!this.domeHits(tipB, axB, R, 0, rings)) return 0;
+    let lo = 0, hi = 0.002; while (this.domeHits(tipB, axB, R, hi, rings) && hi < 0.05) { lo = hi; hi += 0.003; }
+    for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; if (this.domeHits(tipB, axB, R, m, rings)) lo = m; else hi = m; }
     return hi;
   },
   // Hold the instrument back on the bone: it may go `allow` metres past the surface (cutting), no more.
   // Moves the instrument and d.tip; returns how far the hand pushed past the surface.
-  boneStop(it, d, R, allow = 0) {
-    const tipB = this.toBody(d.tip), axB = this.dirToBody(d.ax);
-    const need = this.domeClear(tipB, axB, R - 0.0002); // a hair smaller, so it does not stick on the bed it has just cut
+  // `inset`: the dome checked is that far in from the tip (a cup checked smaller than it is stays concentric).
+  boneStop(it, d, R, allow = 0, rings, from = 0, inset = 0) {
+    const axB = this.dirToBody(d.ax), tipB = this.toBody(d.tip).addScaledVector(axB, inset);
+    const need = this.domeClear(tipB, axB, R - 0.0002, rings, from); // a hair smaller, so it does not stick on the bed it has just cut
     const back = Math.max(0, need - allow);
-    if (back > 0) { const o = it.obj; o.position.addScaledVector(d.ax, back); o.updateMatrixWorld(true); d.tip.addScaledVector(d.ax, back); }
+    if (back > 0) { // move it back in world space (it may hang on the patient when put down in the wound)
+      const o = it.obj; o.updateMatrixWorld(true); const w = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).addScaledVector(d.ax, back);
+      if (o.parent) o.parent.worldToLocal(w); o.position.copy(w); o.updateMatrixWorld(true); d.tip.addScaledVector(d.ax, back);
+    }
     // feel it: a knock on first contact, then a buzz that grows the harder you push
     const now = performance.now();
     if (need > 0 && !this._stopOn) { this._stopOn = true; this.pulseHeld(it, 0.6, 35); }
@@ -59,8 +75,32 @@ export const ACETAIM = {
     this._reamAdv = Math.min(need, (this._reamAdv || 0) + (hard ? REAM_RATE_HARD : REAM_RATE) * (d.dt || 0.016));
     return this._reamAdv;
   },
-  // the cup: it fits the reamed bed (press-fit is done by the mallet), so the bed of the last reamer is free to it
-  cupStopRadius() { const last = this.S.reams[this.S.reams.length - 1]; const R = this.S.cup.size / 2000; return last ? Math.min(R, last.size / 2000 + 0.0005) : R; },
+  // the cup: it stops where its full size touches bone. A cup larger than the last reamer (press-fit) goes into
+  // the reamed bed only as the mallet drives it in: each blow lets it go deeper, until it is seated.
+  cupStopRadius() {
+    const last = this.S.reams[this.S.reams.length - 1]; const R = this.S.cup.size / 2000; if (!last) return R;
+    const press = Math.max(0, R - last.size / 2000); return R - press * Math.min(1, this.S.cup.seat || 0);
+  },
+  // stop the cup on bone, coming in from where it was the frame before (if that was a moment ago)
+  cupStop(it, d) {
+    const now = performance.now(), prev = this._cupPrev && now - this._cupPrev.t < 400 ? this._cupPrev.tip : null;
+    const tipB = this.toBody(d.tip), axB = this.dirToBody(d.ax);
+    const from = prev ? Math.min(0.06, Math.max(0, prev.clone().sub(tipB).dot(axB)) + 0.0003) : 0;
+    const Rs = this.cupStopRadius(); const r = this.boneStop(it, d, Rs, 0, CUP_RINGS, from, this.S.cup.size / 2000 - Rs);
+    this._cupPrev = { tip: this.toBody(d.tip), t: now }; return r;
+  },
+  // the cup set with the panel (computer), before it is impacted: how far out along its axis from centre c it rests,
+  // brought in from outside until it first touches bone
+  cupRest(c, ax) {
+    const Rs = this.cupStopRadius(); const tip = c.clone().addScaledVector(ax, -Rs);
+    return this.domeClear(tip, ax, Rs - 0.0002, CUP_RINGS, 0.06);
+  },
+  // an introducer put down in the wound and moved with the fine-adjust buttons stops on bone too
+  afterNudge(it, tipBefore) {
+    if (it.id !== 'introducer' || this.steps[this.cur].id !== 'cup' || this.S.cup.done) return;
+    const I = this.app.instruments; this._cupPrev = { tip: this.toBody(tipBefore), t: performance.now() };
+    this.cupFrame(it, { tip: I.tipWorld(it), ax: I.axisWorld(it), isHand: false, trigger: 0, dt: 0 });
+  },
 
   // ---------- angles over the instrument ----------
   aimAngles(axB) {

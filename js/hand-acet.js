@@ -196,13 +196,13 @@ export const HAND_ACET = {
   // ================= B12 cup by hand =================
   cupFrame(it, d) {
     const S = this.S; if (S.cup.done) return;
-    this.boneStop(it, d, this.cupStopRadius()); this.aimShow(it, d); // the cup stops on bone (it fits the reamed bed)
+    this.cupStop(it, d); this.aimShow(it, d); // the cup stops where it touches bone; the mallet drives it into the bed (acetaim.js)
     if (!S.reams.length) return;
     const R = S.cup.size / 2000; const tipB = this.toBody(d.tip), axB = this.dirToBody(d.ax); const c = tipB.clone().addScaledVector(axB, R);
     const last = S.reams[S.reams.length - 1]; const off = c.clone().sub(last.c); const lateral = off.clone().sub(last.ax.clone().multiplyScalar(off.dot(last.ax))).length();
     S.cup.hold = { c, ax: axB, lateral, depth: off.dot(last.ax) };
     const now = performance.now();
-    if (!S.cup.trialDone && lateral < 0.004 && Math.abs(off.dot(last.ax)) < 0.006) {
+    if (!S.cup.trialDone && lateral < 0.004 && off.dot(last.ax) > -0.003 && off.dot(last.ax) < 0.01) {
       this._cupStill = this._cupStill || now; if (now - this._cupStill > 900) { S.cup.trialDone = true; this.trialCupFeedback(axB); }
     } else this._cupStill = null;
   },

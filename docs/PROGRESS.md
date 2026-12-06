@@ -123,6 +123,12 @@
     step card button "Hide angles and angle lines" hide both.
   Tested headless: no script errors; lines and numbers shown on the reaming and cup steps (computer), panel and lines
   shown with a simulated VR hand and hidden 0.12 s after it lets go.
+- 2026-12-06 Cup step: the "Impact cup" button now impacts the cup at the angle the introducer holds it (in the hand
+  or put down in the wound), not at the slider angles. Before, the cup jumped to the slider angles when the button was
+  pressed. If the cup is more than 5 mm off the reamed centre the button asks you to centre it first (as the mallet
+  does). With the introducer on the tray the sliders still set the angles. The cup centre still settles in the reamed
+  bed (up to 5 mm from where it was held). `introducerCup` and `impactCupButton` in hand-acet.js.
+  Tested headless: held, put down in the wound, and 8 mm off centre.
 
 ## Known limits
 - Knee bends about one fixed axis: around 120° flexion there is a small gap between tibia and condyles.

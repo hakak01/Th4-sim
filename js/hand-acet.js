@@ -220,6 +220,27 @@ export const HAND_ACET = {
     this.note('cup', 'info', `Cup ${Math.round(S.cup.seat * 100)}% seated. Keep striking along the introducer.`);
     return { pitch: 0.25 + 0.6 * S.cup.seat }; // the note rises as the cup seats against the bone
   },
+  // the cup on the introducer as it is now (in the hand or put down in the wound): null if the introducer is
+  // on the tray or the cup is not near the reamed bed
+  introducerCup() {
+    const S = this.S, I = this.app.instruments, it = I.byId.introducer; const last = S.reams[S.reams.length - 1];
+    if (!it || !last || it.state === 'tray' || !it.obj.visible) return null;
+    it.obj.updateMatrixWorld(true);
+    const axB = this.dirToBody(I.axisWorld(it)); const c = this.toBody(I.tipWorld(it)).addScaledVector(axB, S.cup.size / 2000);
+    const off = c.clone().sub(last.c); if (off.length() > 0.02) return null;
+    const lateral = off.clone().sub(last.ax.clone().multiplyScalar(off.dot(last.ax))).length();
+    return { ax: axB, lateral, incl: Math.round(Math.atan2(-axB.x, -axB.z) * R2D), antev: Math.round(Math.asin(clamp(-axB.y, -1, 1)) * R2D) };
+  },
+  // "Impact cup" button: a cup held in the bed on the introducer is impacted at the angle it is held, not at the
+  // slider angles; with the introducer on the tray the sliders set the angles
+  impactCupButton() {
+    const S = this.S, I = this.app.instruments, h = this.introducerCup();
+    if (h) {
+      if (h.lateral > 0.005) { this.app.ui.toast(`The cup is ${mm(h.lateral)} mm off the reamed centre. Centre it in the reamed bed first.`); return; }
+      S.cup.incl = h.incl; S.cup.antev = h.antev;
+    }
+    this.impactCup(); I.rebuild('introducer'); if (h && !I.byId.introducer.held) I.home(I.byId.introducer);
+  },
   // Wasielewski quadrants: line from the ASIS through the acetabular centre, and its perpendicular
   screwQuadrant(dirB) {
     const r = this.rim(); const asis = V3(this.L.ASIS_R).sub(this.cupC || r.c); const a = asis.sub(r.n.clone().multiplyScalar(asis.dot(r.n))).normalize();

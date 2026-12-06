@@ -190,7 +190,7 @@ export const HAND_ACET = {
   nextReamer(delta) {
     const S = this.S; const to = clamp(S.ream.size + delta, Math.min(40, cupRange()[0] - 2), Math.max(66, cupRange()[1]));
     if (Math.abs(to - S.ream.size) > 2) this.warnOnce('skip', 'Go up one reamer size (2 mm) at a time.');
-    S.ream.size = to; this.app.instruments.rebuild('reamer'); this.app.ui.render(); this.app.vr && this.app.vr.refresh();
+    S.ream.size = to; this.app.instruments.rebuild('reamer'); if (this.reamerObj && this.reamerObj.parent) this.placeReamer(); this.app.ui.render(); this.app.vr && this.app.vr.refresh();
   },
 
   // ================= B12 cup by hand =================

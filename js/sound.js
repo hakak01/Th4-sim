@@ -80,9 +80,11 @@ export class Sound {
   strike(it, pitch, o = {}) { this.play('knock', { pitch, gain: o.gain }); this.buzz(1, 70, 'mallet'); if (it) this.buzz(0.8, 60, it); }
 
   // ---------- continuous sounds ----------
-  // call every frame while it should sound (kind: saw | ream | buzz); it stops by itself a moment after you stop calling
+  // call every frame while it should sound (kind: saw | ream | buzz); it stops by itself a moment after you stop calling.
+  // hard: 0 soft bone .. 1 cortex; below 0 (saw): running free, e.g. through the far cortex (weak vibration, lower note)
   loop(kind, hard = 0, it) {
-    if (it && this.vib > 0) { const vr = this.app.vr; if (vr) for (const s of vr.slots) { const h = vr.hold[s.i]; if (h && h.it === it) { s._lt = (s._lt || 0); const now = performance.now(); if (now - s._lt > 90) { s._lt = now; s.pulse((kind === 'saw' ? 0.35 + 0.35 * hard : kind === 'ream' ? 0.3 + 0.4 * hard : 0.15) * this.vib, 100); } } } }
+    const free = hard < 0; hard = Math.max(0, hard);
+    if (it && this.vib > 0) { const vr = this.app.vr; if (vr) for (const s of vr.slots) { const h = vr.hold[s.i]; if (h && h.it === it) { s._lt = (s._lt || 0); const now = performance.now(); if (now - s._lt > 90) { s._lt = now; s.pulse((kind === 'saw' ? (free ? 0.05 : 0.35 + 0.35 * hard) : kind === 'ream' ? 0.3 + 0.4 * hard : 0.15) * this.vib, 100); } } } }
     if (!this.ensure() || !this.ok) return;
     let L = this.loops[kind]; const c = this.ctx; const t = c.currentTime;
     if (!L) {
@@ -95,9 +97,9 @@ export class Sound {
       if (kind === 'ream') { fl.type = 'lowpass'; fl.Q.value = 1.5; o.type = 'triangle'; og.gain.value = 0.25; }
       if (kind === 'buzz') { fl.type = 'bandpass'; fl.Q.value = 6; fl.frequency.value = 2400; o.type = 'square'; o.frequency.value = 100; og.gain.value = 0.05; }
     }
-    if (kind === 'saw') { L.fl.frequency.setTargetAtTime(1600 + hard * 2200, t, 0.03); L.o.frequency.setTargetAtTime(150 + hard * 90, t, 0.03); }
+    if (kind === 'saw') { L.fl.frequency.setTargetAtTime(free ? 1000 : 1600 + hard * 2200, t, 0.03); L.o.frequency.setTargetAtTime(free ? 125 : 150 + hard * 90, t, 0.03); }
     if (kind === 'ream') { L.fl.frequency.setTargetAtTime(500 + hard * 1800, t, 0.05); L.o.frequency.setTargetAtTime(55 + hard * 45, t, 0.05); }
-    L.g.gain.setTargetAtTime(kind === 'buzz' ? 0.12 : 0.22, t, 0.02); L.last = performance.now();
+    L.g.gain.setTargetAtTime(kind === 'buzz' ? 0.12 : free ? 0.13 : 0.22, t, 0.02); L.last = performance.now();
   }
   tick() {
     if (!this.ctx) return; const now = performance.now();

@@ -236,18 +236,19 @@ export function STEPS(P) {
       { type: 'buttons', items: [{ label: 'Cut the neck', primary: true, onClick: () => { if (!S.neck.done) { S.neck.useHand = false; P.finishNeckCut(true); } } }] }]),
     ],
     enter: () => { if (!S.neck.done) P.placeSaw(); },
+    tick: () => { const v = !P.sawInHand() && !P.sawMarkOnly && !S.neck.done; for (const o of [P.sawObj, P.sawPlane]) if (o) o.visible = v; }, // one saw only: the panel one or the one you hold
     onTool: (it, d) => {
       if (it.id === 'neckguide') P.guideFrame(it, d);
       if (it.id === 'saw' && P.sawPass && !P._protWarned) { P._protWarned = true; if (!P.protectedNeck()) P.warnOnce('protect', 'No retractor protects the soft tissues behind the neck. Place a Hohmann around the neck before you saw: the sciatic nerve lies close behind it.'); }
     },
     toolLines: (it) => {
       if (it.id === 'neckguide' && P._guide) { const g = P._guide; return [`Level above LT ${mm(g.level)} mm (target ${mm(S.targets.neckLevel)})`, `Angle to shaft ${g.angle.toFixed(0)}° (plan ${P.plan.cutAngle}°)`, `Front-back tilt ${g.tilt.toFixed(0)}°`, g.nearNeck ? 'Trigger, or hold still: mark the line' : 'Bring the guide onto the neck']; }
-      if (it.id === 'saw' && P.sawPass) return [`Cut ${Math.round(P.sawCoverage() * 100)}% through`, 'Blade held in the cut: draw it back to take it out'];
+      if (it.id === 'saw' && P.sawPass) return [`Cut ${Math.round(P.sawCoverage() * 100)}% through`, P.sawPass.thr >= 3 ? 'Through the far cortex: stop pushing' : 'Blade held in the cut: draw it back to take it out'];
       return null;
     },
     canNext: () => S.neck.done, blockMsg: 'Cut the femoral neck first.',
     reset: () => {
-      Object.assign(S.neck, { done: false, hand: null, vertHand: null, complete: 0, useHand: false, mark: null, prev: [], kerfs: [] }); P._protWarned = false; P.sawPass = null; P._oblPass = null;
+      Object.assign(S.neck, { done: false, hand: null, vertHand: null, complete: 0, useHand: false, mark: null, prev: [], kerfs: [] }); P._protWarned = false; P.sawPass = null; P._oblPass = null; P._vertPass = null;
       const U = P.mat('femur'); U.uNeckOn.value = 0; U.uKerfN.value = 0; U.uNkN.value = 0; P.face.visible = false; P.face2.visible = false; for (const f of P.prevFaces || []) f.visible = false;
       if (P.frag) { app.anat.group.remove(P.frag.mesh); app.patient.remove(P.frag.faces); P.frag = null; }
       Object.assign(S.head, { cut: false, removed: false, measured: 0 }); P.cork = null;
@@ -259,7 +260,7 @@ export function STEPS(P) {
     id: 'head', title: 'Remove the femoral head', eyebrow: 'Femur', view: FEM_VIEW(0.36),
     text: 'Screw the corkscrew into the centre of the cut surface, along the axis of the neck, and twist the head out. Divide the ligamentum teres if it is still attached. A bone skid under the head levers it out without tearing the soft tissues. Measure the head: it predicts the cup size.',
     instruments: ['Corkscrew', 'Bone skids', 'Scalpel', 'Head gauge'],
-    hand: 'Push the corkscrew into the middle of the cut neck, in line with the neck, and twist your wrist to screw it in (controllers: or hold the trigger). Then pull it out: the head comes with it. Take the head off the corkscrew with your other hand (or put the corkscrew on the tray: the head is left there). Pass the head through the holes of the head gauge: its size is the smallest hole it goes through. If the neck is too long, cut it again lower with the saw.',
+    hand: 'Put the corkscrew tip on the middle of the cut surface, in line with the neck. It goes in only as you turn it: twist your wrist about the shaft, or hold the trigger (hand tracking: push in with a twist); the bone stops a push alone. Once it is in 12 mm or more (20-30 mm holds best), pull it back: the head comes with it. Take the head off the corkscrew with your other hand (or put the corkscrew on the tray: the head is left there). Pass the head through the holes of the head gauge: its size is the smallest hole it goes through. If the neck is too long, cut it again lower with the saw.',
     how: 'Use the buttons: divide the ligamentum teres if needed, remove the head, measure it.',
     errors: [['Corkscrew off centre', 'It spins in the head or cuts out: start in the centre of the cut surface.'], ['Not deep enough', 'It pulls out of soft bone: screw in at least 2 cm.'], ['Incomplete neck cut', 'The head will not move: finish the cut with the saw instead of levering.'], ['Ligamentum teres intact', 'It tethers the head: divide it with a long knife.']],
     controls: () => [{ type: 'buttons', items: [
@@ -271,9 +272,13 @@ export function STEPS(P) {
       if (toolOn(it, BLADES) && P.cutTeres(tipB(d))) P.pulseHeld(it, 0.5, 60);
     },
     toolLines: (it) => {
-      if (it.id !== 'corkscrew' || !P.cork) return null; const c = P.cork;
-      return [`Depth ${mm(c.depth || 0)} mm (12 mm or more)`, c.offC != null ? `${mm(c.offC)} mm off centre · ${(c.offAx || 0).toFixed(0)}° off the neck axis` : 'Put the tip on the centre of the cut'];
+      if (it.id !== 'corkscrew' || S.head.removed) return null; const c = P.cork;
+      if (!c || !c.entry) return ['Put the tip on the centre of the cut, in line with the neck'];
+      return [`Depth ${mm(c.depth || 0)} mm (12 mm or more)`, `${mm(c.offC)} mm off centre · ${(c.offAx || 0).toFixed(0)}° off the neck axis`, c.depth >= 0.012 ? 'Pull it back: the head comes out' : 'Turn it to screw it in (twist, or trigger)'];
     },
+    // a corkscrew let go of while it is in the head stays in it, and moves with the femur
+    onDrop: (it) => { if (it.id === 'corkscrew' && P.cork && P.cork.entry && !S.head.removed && it.state === 'placed') { app.femurGroup.attach(it.obj); it.parentKind = 'femur'; } },
+    onPick: (it) => { if (it.id === 'corkscrew' && P.cork) P.cork.dropped = true; }, // picked up again: from the head, or afresh
     canNext: () => S.head.removed, blockMsg: 'Remove the femoral head first.',
     reset: () => { Object.assign(S.head, { removed: false, measured: 0, tries: {} }); P.cork = null; if (P.frag) P.frag.held = null; P.specimenReset(); },
   });

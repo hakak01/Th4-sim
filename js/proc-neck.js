@@ -1,7 +1,7 @@
 // Neck osteotomy: the saddle, the cut plane, the saw and the cut faces. Methods of Procedure (proc.js).
 import * as THREE from 'three';
 import { sawMesh } from './implants.js';
-import { boneFaceMaterial, bindFace } from './mats.js';
+import { boneFaceMaterial, bindFace, setKerfRow, KERF_W } from './mats.js';
 
 const D2R = Math.PI / 180;
 const mm = (m) => (m * 1000).toFixed(0);
@@ -48,8 +48,11 @@ export const NECK = {
   setKerfs() {
     const U = this.mat('femur'); const K = (this.S.neck.kerfs || []).slice(-4); U.uKerfN.value = K.length;
     K.forEach((k, i) => { U.uKerfP.value[i].set(k.p.x, k.p.y, k.p.z, k.ext); U.uKerfNr.value[i].set(k.n.x, k.n.y, k.n.z, k.inCut ? 1 : 0); U.uKerfU.value[i].copy(k.u); });
+    for (let i = 0; i < 4; i++) setKerfRow(i, K[i] ? K[i].prof || this.kerfProfFromExt(K[i]) : null);
     const c = this.S.neck.done ? this.neckPlane() : null; U.uNeckOnK.value = c ? 1 : 0; if (c) { U.uNeck2PK.value.copy(c.sp); U.uNeck2NK.value.copy(c.sn); }
   },
+  // a kerf saved before kerfs kept their width: as wide as the blade (24 mm), from behind the start to how far it went
+  kerfProfFromExt(k) { const p = []; for (let c = 0; c < KERF_W; c++) { const w = (c + 0.5 - KERF_W / 2) / 1000; p.push(Math.abs(w) < 0.012 ? k.ext : -1, Math.abs(w) < 0.012 ? -0.09 : 1); } return p; },
   // a kerf in the plane of a finished cut is now its cut face; only the part past the vertical cut (a notch in the
   // trochanter) still shows. A vertical kerf in the vertical cut goes.
   dropKerfsIn(planes) {
@@ -70,7 +73,8 @@ export const NECK = {
   placeSaw(markOnly) {
     this.clearTool();
     const { p, n } = this.neckPlane();
-    if (markOnly || (this.app.vr && this.app.vr.active)) markOnly = true;
+    this.sawMarkOnly = !!markOnly; // a line marked with the guide: no panel saw at all
+    if (markOnly || this.sawInHand()) markOnly = true;
     const saw = sawMesh(); saw.matrixAutoUpdate = false; saw.children[2].visible = false; saw.visible = !markOnly;
     // blade plane = plane of the cut; edge pointing medially-anteriorly through the neck
     const ex = new THREE.Vector3(0, -1, 0).sub(n.clone().multiplyScalar(-n.y)).normalize(); // toward anterior within plane
@@ -94,6 +98,12 @@ export const NECK = {
     const lg = new THREE.BufferGeometry().setFromPoints(seg);
     const ln = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x3fe0c8, depthTest: false, transparent: true, opacity: 0.95 }));
     ln.matrixAutoUpdate = false; ln.renderOrder = 12; this.app.femurGroup.add(ln); this.sawMark = ln;
+  },
+  // the panel saw and its plane (computer) are only a picture of the slider cut: hidden in VR and while the saw you
+  // can hold is off the tray, so the only blade at the neck is the one in your hand
+  sawInHand() {
+    if (this.app.vr && this.app.vr.active) return true;
+    const it = this.app.instruments && this.app.instruments.byId.saw; return !!(it && it.state !== 'tray');
   },
   clearTool() {
     while (this.tool.children.length) this.tool.remove(this.tool.children[0]);
@@ -137,7 +147,7 @@ export const NECK = {
     if (S.neck.useHand && (S.neck.tilt || 0) > 10) fb.push({ l: 'warn', t: `The cut is tilted ${Math.round(S.neck.tilt)}° front to back. More calcar is left on one side: the stem shoulder meets the cut unevenly.` });
     const pr = this.cutPrediction(); if (pr) fb.push({ l: 'info', t: pr });
     // where the neck cut meets the trochanter, relative to the saddle
-    const up = this.shaftD; const k = p.clone().sub(c.sp).dot(n) / up.dot(n); // + = plane meets the saddle line above the saddle
+    const up = this.shaftD; const k = p.clone().sub(this.saddle).dot(n) / up.dot(n); // + = plane meets the saddle line above the saddle (as in vertOK)
     S.neck.saddleGap = k;
     if (k > 0.007) fb.push({ l: 'warn', t: `The cut meets the trochanter ${mm(k)} mm above the saddle, leaving a lateral wedge of neck. Remove it with the box chisel or the stem will be pushed into varus.` });
     else if (k < -0.012) fb.push({ l: 'bad', t: `The cut meets the trochanter ${mm(-k)} mm below the saddle, so the vertical cut runs deep along the trochanter. This weakens it and risks a trochanteric fracture.` });

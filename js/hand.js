@@ -1,13 +1,14 @@
 // What each instrument does when you use it by hand (Part 2, Section B).
 // Every mechanic also has a panel backup so the case can be finished on a computer.
 // This file: frames, running feedback, the calls from held instruments, and the leg (dislocation, reduction,
-// stability) by hand. The actions for each part of the operation are in hand-soft.js, hand-neck.js,
+// stability) by hand. The actions for each part of the operation are in hand-soft.js, hand-neck.js, corkscrew.js,
 // hand-acet.js and hand-femur.js and are added to HAND at the end.
 import * as THREE from 'three';
 import { sampleVol } from './assets.js';
 import { FEM_SHIFT } from './proc.js';
 import { HAND_SOFT } from './hand-soft.js';
 import { HAND_NECK } from './hand-neck.js';
+import { HAND_CORK } from './corkscrew.js';
 import { HAND_ACET } from './hand-acet.js';
 import { HAND_FEMUR } from './hand-femur.js';
 
@@ -131,4 +132,4 @@ export const HAND = {
 };
 
 // the instrument actions for each part of the operation, kept in other files
-Object.assign(HAND, HAND_SOFT, HAND_NECK, HAND_ACET, HAND_FEMUR);
+Object.assign(HAND, HAND_SOFT, HAND_NECK, HAND_CORK, HAND_ACET, HAND_FEMUR);

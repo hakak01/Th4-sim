@@ -162,6 +162,40 @@
   Code: `impactCupButton(how)` and `offerCupChoice` in hand-acet.js, `placeCup` / `impactCup` in proc-acet.js.
   Tested headless: both choices, the mallet path, and every later step after an off-centre cup. Not yet on a Quest 3.
 
+- 2026-12-06 Neck cut and head removal (user feedback after VR use):
+  - No blade waiting at the neck: the computer panel saw and its teal plane are hidden in VR and while the saw you hold
+    is off the tray (`sawInHand` in proc-neck.js, neck step `tick`), as was done for the reamer. With the saw on the
+    tray on a computer they still show the slider cut. The teal line of the planned cut stays.
+  - The saw cut is only where the blade has been. Before, each kerf was drawn across the whole plane (sideways without
+    limit and back without limit), so a pass through the neck also showed a slot through the trochanter and the head.
+    Now each kerf keeps, for every 1 mm across it, how far forward and back the blade (24 mm wide, 90 mm long) reached
+    (`sweepKerf` in hand-neck.js, `prof` saved with the case; a float texture `KERF_T` / `setKerfRow` in mats.js). The
+    slot and the red saw mark are drawn only there. The teal blade line is 24 mm wide (was 60 mm). Old saved kerfs are
+    drawn 24 mm wide (`kerfProfFromExt`).
+  - Far cortex: when 3 or more of the 5 teeth are out of the far side with cut bone right behind them, the hand feels
+    one jolt and then the vibration almost goes and the saw note drops (sound.js `loop` with hard < 0 = running free);
+    a toast and note say "Through the far cortex ... Stop pushing" and name what lies beyond (anterior neck: capsule,
+    iliopsoas, femoral nerve and vessels; posterior: sciatic nerve), and the tag on the saw says so. If the whole blade
+    front goes more than 10 mm past the bone: a red "Do not plunge" error.
+  - The cut is where you make it. A single oblique cut that meets the trochanter more than 3 mm below the saddle no
+    longer frees the head by itself (before, a vertical cut at the saddle was assumed): you are asked to cut a vertical
+    limb down from the saddle, and the head is free once that limb has cut 85% of the bone between the saddle and the
+    oblique cut (`vertOK`). The template cut meets the saddle (-1 mm), so a cut on the plan still needs one limb only.
+    "Meets the trochanter N mm below the saddle" is now measured from the saddle itself.
+  - Corkscrew (new file js/corkscrew.js): once its tip meets the cut head it holds its line and goes in only as you turn
+    it (wrist twist about the shaft either way, or the trigger: 2 turns/s, 4 mm a turn; hand tracking: a push also
+    drives it in at 8 mm/s). A push alone is stopped at the bone with a buzz and a hint "Turn the corkscrew". A click
+    is felt each quarter turn. Pull back 4 mm or more: at 12 mm or deeper (and within 8 mm of the head centre, teres
+    divided) the head comes out on it; too shallow or off centre and it pulls out (message each time); a tethering
+    teres keeps it in the head with a message until divided. A corkscrew let go of in the head stays there and moves
+    with the femur. Before, it went into the head freely and, unless turned, did nothing and said nothing.
+  Tested headless: straight half pass gives a 24 mm slot on the neck only; full cut with sweeps frees the head and
+  notches the trochanter only where the test swept into it; break-through at 14 mm and plunge error at 12 mm past the
+  cortex; an oblique cut 9 mm below the saddle waits for the vertical limb, then frees the head; panel saw shown on a
+  computer with the saw on the tray, hidden in VR (`app.vr.sim`) and when the saw is picked up; corkscrew: push only
+  (1 mm, hint), shallow pull, teres message, extraction with the trigger and with wrist twist only (20 mm in 60 twists).
+  Not yet checked on a Quest 3 (feel of the vibration drop and of turning the corkscrew).
+
 ## Known limits
 - Knee bends about one fixed axis: around 120° flexion there is a small gap between tibia and condyles.
 - Patella ratio 0.7 x knee angle is an estimate, not from a measured study.

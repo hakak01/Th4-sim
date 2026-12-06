@@ -348,7 +348,7 @@ export function STEPS(P) {
     id: 'cup', title: 'Insert the cup', eyebrow: 'Acetabulum', view: () => ({ ...ACET_VIEW(), dist: 0.32 }),
     text: () => `Impact a press-fit cup 1–2 mm larger than the last reamer. Aim for ${S.targets.incl} ± ${S.targets.tol}° inclination and ${S.targets.antev} ± ${S.targets.tol}° anteversion relative to the pelvis, checking against the transverse ligament and the rim, not only the table. The ±10° range is Lewinnek's "safe zone" (JBJS Am 1978) – a guide, not a guarantee. Screws, if needed, go in the posterior quadrants only (Wasielewski quadrants, JBJS Am 1990).`,
     instruments: [`${instName('introducer', 'Cup introducer')} with alignment guide`, ...(branded() ? [`${SYS().cup.name} shell (${cupRange()[0]}–${cupRange()[1]} mm)`] : []), 'Mallet', 'Screwdriver with screw'],
-    hand: 'Pick up the introducer (a second hand on its shaft steers it) and seat the cup in the reamed bed: bone stops the cup, and you feel it; line up the guide bar. Strike the end of the introducer with the mallet in your other hand (controllers: or press B / Y). For a screw, pick up the screwdriver: the quadrants appear in the cup, green safe and red unsafe.',
+    hand: 'Pick up the introducer (a second hand on its shaft steers it) and seat the cup in the reamed bed: bone stops the cup, and you feel it; line up the guide bar. Strike the end of the introducer with the mallet in your other hand (controllers: or press B / Y). If the cup is more than 5 mm off the reamed centre, the panel offers "Centre the cup and impact" or "Impact where it is". For a screw, pick up the screwdriver: the quadrants appear in the cup, green safe and red unsafe.',
     how: 'Set the targets, size and orientation, then impact. Add screws with the buttons.',
     errors: [['Inclination too high', 'Edge loading, wear and less cover: close the cup down, using the alignment guide and the transverse ligament as checks.'], ['Anteversion too low', 'After a posterior approach this invites posterior dislocation: open the cup more anteriorly, parallel to the transverse ligament.'], ['Cup proud (oversized)', 'More than 2 mm over the reamer risks a rim fracture and poor seating.'], ['Anterior screw', 'The external iliac and obturator vessels lie there: use the posterosuperior quadrant.']],
     controls: () => [
@@ -357,13 +357,16 @@ export function STEPS(P) {
       { type: 'slider', id: 'cs', label: 'Cup size', min: cupRange()[0], max: cupRange()[1], step: 2, unit: 'mm', get: () => S.cup.size, set: (v) => { if (S.cup.done) { P.resizeImpactedCup(v); return; } S.cup.size = v; P.placeCup(); app.instruments.rebuild('introducer'); } },
       { type: 'slider', id: 'ci', label: 'Inclination', min: 20, max: 70, step: 1, unit: '°', get: () => S.cup.incl, set: (v) => { if (S.cup.done) return; S.cup.incl = v; P.placeCup(); } },
       { type: 'slider', id: 'ca', label: 'Anteversion', min: -10, max: 40, step: 1, unit: '°', get: () => S.cup.antev, set: (v) => { if (S.cup.done) return; S.cup.antev = v; P.placeCup(); } },
-      { type: 'buttons', items: [{ label: 'Impact cup', primary: !S.cup.done, hidden: S.cup.done, onClick: () => P.impactCupButton() },
+      { type: 'buttons', items: [{ label: 'Impact cup', primary: !S.cup.done, hidden: S.cup.done || !!P.cupChoice, onClick: () => P.impactCupButton() },
+        { label: 'Centre the cup and impact', primary: true, hidden: S.cup.done || !P.cupChoice, onClick: () => P.impactCupButton('centre') },
+        { label: `Impact where it is (${P.cupChoice} mm off)`, hidden: S.cup.done || !P.cupChoice, onClick: () => P.impactCupButton('here') },
         { label: 'Screw: posterior-superior', hidden: !S.cup.done, onClick: () => P.addScrewQuadrant('posterior-superior') }, { label: 'Screw: posterior-inferior', hidden: !S.cup.done, onClick: () => P.addScrewQuadrant('posterior-inferior') },
         { label: 'Screw: anterior-superior', hidden: !S.cup.done, onClick: () => P.addScrewQuadrant('anterior-superior') },
         { label: app.inspect && app.inspect.open ? 'Put the pelvis back' : 'Take out the pelvis to see the screws', hidden: !S.cup.done, onClick: () => app.inspect.toggle() }, angleBtn()] },
     ],
     enter: () => {
       if (!P.restoring) P.animatePose({ flex: 30, add: 0, rot: 30, knee: 60, shift: ACET_SHIFT.clone() }, 0.6);
+      P.cupChoice = null;
       if (!S.cup.done) { const last = S.reams[S.reams.length - 1]; if (last) { S.cup.size = last.size + 2; S.cup.incl = S.targets.incl; S.cup.antev = S.targets.antev; } app.instruments.rebuild('introducer'); }
       P.placeCup(); if (S.cup.done) P.showQuadrants(true);
     },
@@ -377,7 +380,7 @@ export function STEPS(P) {
       return null;
     },
     canNext: () => S.cup.done, blockMsg: 'Impact the cup first.',
-    reset: () => { S.cup.done = false; S.cup.seat = 0; S.cup.screws = []; S.cup.trialDone = false; if (P.screwObj) app.patient.remove(P.screwObj); P.showQuadrants(false); if (P.quadObj) { app.patient.remove(P.quadObj); P.quadObj = null; } app.instruments.rebuild('introducer'); },
+    reset: () => { S.cup.done = false; S.cup.seat = 0; S.cup.off = null; P.cupChoice = null; S.cup.screws = []; S.cup.trialDone = false; if (P.screwObj) app.patient.remove(P.screwObj); P.showQuadrants(false); if (P.quadObj) { app.patient.remove(P.quadObj); P.quadObj = null; } app.instruments.rebuild('introducer'); },
   });
 
   // 13 ---------------------------------------------------------------

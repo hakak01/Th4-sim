@@ -56,7 +56,7 @@ export class Procedure {
       head: { cut: false, removed: false, teresIntact: null, teresCut: false, measured: 0, tries: {}, practiceD: 0 },
       acet: { retr: {}, exposure: 0, bites: [], labrumOut: false, pulvinarOut: false, femurForward: false, tal: false },
       reams: [], ream: { size: 46, incl: 40, antev: 15, depth: 0.0, sup: 0.0 },
-      cup: { size: Math.max(cupRange()[0], Math.min(cupRange()[1], 54)), incl: 40, antev: 15, done: false, screws: [], seat: 0, trialDone: false },
+      cup: { size: Math.max(cupRange()[0], Math.min(cupRange()[1], 54)), incl: 40, antev: 15, done: false, screws: [], seat: 0, trialDone: false, off: null },
       liner: { done: false, tilt: 0 },
       box: { engaged: false, depth: 0, done: false }, canal: { entry: null, depth: 0, done: false, perf: false }, bh: null,
       broach: { size: 6, version: 12, varus: 0, lat: 0, done: false, fit: null },

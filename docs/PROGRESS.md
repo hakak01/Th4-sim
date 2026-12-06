@@ -154,6 +154,13 @@
   hidden in VR and while the reamer you can hold is off the tray (`reamerInHand` in proc-acet.js, checked in
   `placeReamer` and the ream step's `tick`); the reamer to hold is on the tray. "Next reamer" now also resizes the
   panel reamer (it kept the old size before). Tested headless with simulated VR (`app.vr.sim`), pick up / put back.
+- 2026-12-06 Cup off the reamed centre (user feedback: the panel only said "centre the cup"). Now, when the cup on the
+  introducer is more than 5 mm off the reamed centre ("Impact cup" or a mallet blow), the panel shows two buttons:
+  "Centre the cup and impact" (moved to the reamed centre, angles kept, noted in the feedback) and "Impact where it is"
+  (the cup stays where it is held: `S.cup.off`, saved with the case). An off-centre cup gets feedback (warn 5–8 mm,
+  bad over 8 mm, with direction); coverage, leg length, offset and the X-ray use the real cup centre (`cupC`).
+  Code: `impactCupButton(how)` and `offerCupChoice` in hand-acet.js, `placeCup` / `impactCup` in proc-acet.js.
+  Tested headless: both choices, the mallet path, and every later step after an off-centre cup. Not yet on a Quest 3.
 
 ## Known limits
 - Knee bends about one fixed axis: around 120° flexion there is a small gap between tibia and condyles.

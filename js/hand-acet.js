@@ -212,7 +212,7 @@ export const HAND_ACET = {
   },
   cupStrike(speed) {
     const S = this.S, h = S.cup.hold; if (!h) { this.app.ui.toast('Bring the cup into the reamed acetabulum first.'); return; }
-    if (h.lateral > 0.005) { this.warnOnce('cupoff', `The cup is ${mm(h.lateral)} mm off the reamed centre. Centre it before you strike.`); return; }
+    if (h.lateral > 0.005) { this.offerCupChoice(h.lateral, true); return; }
     const axB = h.ax; if (S.cup.lastAx && S.cup.lastAx.angleTo(axB) > 5 * D2R) this.warnOnce('cupmove', 'The introducer moved between blows: the cup can seat tilted. Hold the guide steady.');
     S.cup.lastAx = axB.clone(); S.cup.seat = (S.cup.seat || 0) + clamp(speed / 2.5, 0.25, 0.5);
     S.cup.incl = Math.round(Math.atan2(-axB.x, -axB.z) * R2D); S.cup.antev = Math.round(Math.asin(clamp(-axB.y, -1, 1)) * R2D);
@@ -229,17 +229,31 @@ export const HAND_ACET = {
     const axB = this.dirToBody(I.axisWorld(it)); const c = this.toBody(I.tipWorld(it)).addScaledVector(axB, S.cup.size / 2000);
     const off = c.clone().sub(last.c); if (off.length() > 0.02) return null;
     const lateral = off.clone().sub(last.ax.clone().multiplyScalar(off.dot(last.ax))).length();
-    return { ax: axB, lateral, incl: Math.round(Math.atan2(-axB.x, -axB.z) * R2D), antev: Math.round(Math.asin(clamp(-axB.y, -1, 1)) * R2D) };
+    return { ax: axB, off, lateral, incl: Math.round(Math.atan2(-axB.x, -axB.z) * R2D), antev: Math.round(Math.asin(clamp(-axB.y, -1, 1)) * R2D) };
   },
   // "Impact cup" button: a cup held in the bed on the introducer is impacted at the angle it is held, not at the
-  // slider angles; with the introducer on the tray the sliders set the angles
-  impactCupButton() {
+  // slider angles; with the introducer on the tray the sliders set the angles.
+  // how: undefined = ask first if the cup is off the reamed centre; 'centre' = move it to the reamed centre
+  // (angles kept) and impact; 'here' = impact it where it is held, off centre
+  impactCupButton(how) {
     const S = this.S, I = this.app.instruments, h = this.introducerCup();
+    S.cup.off = null;
     if (h) {
-      if (h.lateral > 0.005) { this.app.ui.toast(`The cup is ${mm(h.lateral)} mm off the reamed centre. Centre it in the reamed bed first.`); return; }
+      if (h.lateral > 0.005 && !how) { this.offerCupChoice(h.lateral); return; }
       S.cup.incl = h.incl; S.cup.antev = h.antev;
+      if (h.lateral > 0.005 && how === 'here') S.cup.off = h.off.clone();
     }
-    this.impactCup(); I.rebuild('introducer'); if (h && !I.byId.introducer.held) I.home(I.byId.introducer);
+    const centred = h && h.lateral > 0.005 && how === 'centre';
+    this.cupChoice = null; this.impactCup(); I.rebuild('introducer'); if (h && !I.byId.introducer.held) I.home(I.byId.introducer);
+    if (centred) this.note('cup', 'info', `The cup was ${mm(h.lateral)} mm off the reamed centre and was centred for you before impaction.`);
+    this.app.ui.render(); this.app.vr && this.app.vr.refresh();
+  },
+  // the cup is off the reamed centre: offer two choices on the panel (centre it for me / impact it where it is)
+  offerCupChoice(lateral, strike) {
+    const first = !this.cupChoice; this.cupChoice = mm(lateral);
+    const t = `The cup is ${mm(lateral)} mm off the reamed centre. Centre it in the reamed bed, or choose on the panel: "Centre the cup and impact" or "Impact where it is".`;
+    if (strike) this.warnOnce('cupoff', t); else this.app.ui.toast(t);
+    if (first) { this.app.ui.render(); this.app.vr && this.app.vr.refresh(); }
   },
   // Wasielewski quadrants: line from the ASIS through the acetabular centre, and its perpendicular
   screwQuadrant(dirB) {

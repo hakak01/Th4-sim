@@ -108,7 +108,8 @@ export const ACET = {
     const S = this.S; const last = S.reams[S.reams.length - 1]; if (!last) return;
     const ax = this.cupAxis(S.cup.incl, S.cup.antev);
     const extra = Math.max(0, (S.cup.size - last.size) / 2000 - 0.001); // proud if oversized
-    const c = last.c.clone().addScaledVector(ax, extra);
+    // a cup impacted off centre (the trainee chose "Impact where it is") stays where it was held
+    const c = S.cup.done && S.cup.off ? last.c.clone().add(S.cup.off) : last.c.clone().addScaledVector(ax, extra);
     if (!S.cup.done) c.addScaledVector(ax, this.cupRest(c, ax)); // before impaction it rests where it touches bone
     const g = cupMesh(S.cup.size, this.S.trial.headD, { noLiner: !S.liner.done }); g.position.copy(c); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), ax);
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.32, 12), new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: 0.8, roughness: 0.35 }));
@@ -133,6 +134,11 @@ export const ACET = {
     S.cup.done = true; this.placeCup();
     const fb = []; const over = S.cup.size - last.size;
     fb.push({ l: 'info', t: `Cup ${S.cup.size} mm in ${last.size} mm reaming: ${S.cup.incl}° inclination, ${S.cup.antev}° anteversion.` });
+    if (S.cup.off) { // impacted off the reamed centre
+      const o = S.cup.off, lat = o.clone().sub(last.ax.clone().multiplyScalar(o.dot(last.ax))); const L = lat.length();
+      const dirs = [[lat.z, 'superior', 'inferior'], [lat.y, 'posterior', 'anterior'], [lat.x, 'medial', 'lateral']].filter(d => Math.abs(d[0]) > 0.002).map(d => d[0] > 0 ? d[1] : d[2]).join(' and ');
+      fb.push({ l: L > 0.008 ? 'bad' : 'warn', t: `Cup impacted ${(L * 1000).toFixed(0)} mm off the reamed centre${dirs ? ` (${dirs})` : ''}. Part of the shell sits on unreamed bone: less contact for press-fit, a gap behind the cup or a proud rim, and a higher risk of early loosening. The hip centre moves with the cup.` });
+    }
     if (over <= 0) fb.push({ l: 'warn', t: 'No under-reaming: the cup may lack press-fit. Add screws or ream 1–2 mm smaller.' });
     else if (over > 2) fb.push({ l: 'bad', t: `${over} mm oversized: the cup sits proud and the rim can fracture. Stay within 1–2 mm.` });
     else fb.push({ l: 'good', t: `${over} mm press-fit.` });
